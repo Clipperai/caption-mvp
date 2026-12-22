@@ -440,6 +440,8 @@ vid.addEventListener('dblclick',e=>{let r=vid.getBoundingClientRect(),fwd=e.clie
 ['play','pause','ended','loadedmetadata','durationchange','seeked','volumechange','ratechange','progress'].forEach(ev=>vid.addEventListener(ev,pSync));
 vid.addEventListener('play',()=>pFlash('▶'));vid.addEventListener('pause',()=>{if(file)pFlash('⏸')});
 vid.addEventListener('timeupdate',pSync);
+vid.addEventListener('volumechange',()=>{try{localStorage.setItem('cap_vol',vid.volume)}catch{}});
+vid.addEventListener('ratechange',()=>{try{localStorage.setItem('cap_speed',vid.playbackRate)}catch{}});
 try{let v=localStorage.getItem('cap_vol'),sp=localStorage.getItem('cap_speed');
  if(v!==null)vid.volume=Math.min(1,Math.max(0,+v));if(sp)vid.playbackRate=+sp}catch{}
 addEventListener('keydown',e=>{if(!file||$('player').hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.activeElement.isContentEditable)return;
