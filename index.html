@@ -6,8 +6,26 @@
 <div class=choose id=choose><i>⬆</i><div><b>Drop your reel here</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small></div><input type=file id=vfile accept="video/*" aria-label="Choose Video"></div>
 <button id=oneclick class="big oneclick" type=button disabled aria-describedby=ochint>✦ One Click AI Edit<span class=starbadge aria-hidden=true>★</span><small id=ochint>Pehle video upload karo — phir ek click me sab auto</small></button><div class=trust><b>No watermark</b><b>23 styles</b><b>.srt caption file</b><b>Final video</b><b>Zoom · SFX · Transitions</b></div></div>
 <div class=phone aria-hidden=true><div class=phoneCap><mark>STOP</mark> SCROLLING.<br>THIS REEL TALKS.</div><small>Bold · Karaoke · Neon · Kinetic · Mega · Turbo · Glow + more</small></div></section>
-<main><section class=left id=player hidden><div id=stage class=small><video id=vid controls playsinline></video>
-<button type=button id=drop onclick="document.getElementById('vfile').click()"><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></button><div id=cap class=bold></div><div id=vfxo></div><button type=button id=fs title=Fullscreen aria-label=Fullscreen>⛶</button></div>
+<main><section class=left id=player hidden><div id=stage class=small><video id=vid playsinline preload=metadata></video>
+<button type=button id=drop onclick="document.getElementById('vfile').click()"><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></button><div id=guides hidden aria-hidden=true><i></i><b>Caption safe zone</b></div><div id=cap class=bold></div><div id=vfxo></div><div id=pflash aria-hidden=true>▶</div></div>
+<div id=pbar aria-label="Video player controls">
+<div class=pseekrow><span id=pcur>0:00.0</span><input id=pseek type=range min=0 max=1000 value=0 step=1 aria-label="Seek"><span id=pdur>0:00.0</span></div>
+<div class=pcontrols>
+<button type=button id=pprev title="Previous caption (↑)" aria-label="Previous caption">⏮</button>
+<button type=button id=pback title="Back 5 seconds (J)" aria-label="Back 5 seconds">↺5</button>
+<button type=button id=pfprev title="Previous frame (,)" aria-label="Previous frame">◂|</button>
+<button type=button id=pplay class=pmain title="Play / Pause (Space)" aria-label="Play">▶</button>
+<button type=button id=pfnext title="Next frame (.)" aria-label="Next frame">|▸</button>
+<button type=button id=pfwd title="Forward 5 seconds (L)" aria-label="Forward 5 seconds">5↻</button>
+<button type=button id=pnext title="Next caption (↓)" aria-label="Next caption">⏭</button>
+<span id=ptc title="Timecode (30fps)">00:00:00:00</span>
+<button type=button id=pmute title="Mute (M)" aria-label="Mute">🔊</button>
+<input id=pvol type=range min=0 max=100 value=100 aria-label="Volume">
+<select id=pspeed aria-label="Playback speed" title="Playback speed"><option value=0.25>0.25×</option><option value=0.5>0.5×</option><option value=0.75>0.75×</option><option value=1 selected>1×</option><option value=1.25>1.25×</option><option value=1.5>1.5×</option><option value=2>2×</option></select>
+<button type=button id=ploop title="Loop" aria-label="Loop" aria-pressed=false>🔁</button>
+<button type=button id=pguides title="Safe-zone guides" aria-label="Safe-zone guides" aria-pressed=false>▦</button>
+<button type=button id=fs title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
+</div><small class=phint>Space play · J/L ±5s · ,/. frame · ↑/↓ caption · M mute · F fullscreen · double-tap sides ±5s</small></div>
 <div id=tl title="Timeline"><div id=play></div></div><p id=status aria-live=polite>Upload a video to start</p>
 </section>
 <section>
@@ -37,10 +55,10 @@
 <div class=feat><em>✦</em><h3>Gemini / Groq transcribe</h3><p>Default Gemini, dropdown me Groq — natural language, translate nahi, word timestamps.</p></div>
 <div class=feat><em>✦</em><h3>23 caption templates</h3><p>Bold, Karaoke, Minimal, Boxed, Neon, Kinetic, Mega, Turbo, Glow, Editorial, Phantom, Chroma, Filament + Top 10: X-Ray, Beast, Color Pop, Pop Snap, Block Drop, Blur Slide, Lumen, Halation, Voltage, Hero — effects: pop, bounce, blur, slide, glow, shake, fade.</p></div>
 <div class=feat><em>✦</em><h3>Video effects</h3><p>Editor beats par: hook crash zoom, emphasis punch, topic slide/fade, SFX whoosh/pop/ding jagah-jagah — preview = export.</p></div>
-<div class=feat><em>✦</em><h3>Studio timeline</h3><p>CapCut-style tracks — Video, Captions, Effects, SFX. Playhead par caption/template/effect/SFX add karo, drag karke move karo.</p></div>
+<div class=feat><em>✦</em><h3>Studio timeline</h3><p>CapCut-style tracks — Video, Captions, Effects, SFX. Playhead par caption/template/effect/SFX add karo, drag karke move karo. Editor player: frame step, caption jump, speed, loop, safe-zone guides.</p></div>
 <div class=feat><em>✦</em><h3>Export</h3><p>Caption file .srt, aur ek button se final video.</p></div>
 </div></section>
 <div id=ocsummary hidden role=dialog aria-modal=true aria-label="One Click AI Edit summary"><div class=occard><button id=occlose type=button aria-label=Close>✕</button><h3>★ One Click AI Edit — Done</h3><ul id=occhecks></ul><button id=ocok class=big type=button>OK</button></div></div><div id=ocpop hidden role=status aria-live=polite><div id=ocwarn role=alert><span aria-hidden=true>⚠</span><div><b>Tab switch / band mat karo</b><small>Processing chal rahi hai — ye tab khula rakho, warna edit ruk jayega.</small></div></div><div class=gprow><b id=oclabel>One Click AI Edit…</b><span id=ocpct>0%</span></div><div class=gptrack role=progressbar aria-label="One Click AI Edit progress" aria-valuemin=0 aria-valuemax=100 aria-valuenow=0 id=octrack><i id=ocfill></i></div><ul id=ocsteps aria-label="One Click AI Edit progress"></ul></div>
 <div id=bar><b>Export</b><button type=button onclick="srt.click()">⬇ .srt</button><button type=button onclick="final.click()">⬇ Final video</button></div>
-<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222ab · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
+<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222ac · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
 <script src="script.js?v=20261222ab"></script>
