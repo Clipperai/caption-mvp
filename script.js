@@ -1,11 +1,11 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file;
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
 const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.textContent=k;b.className='alt';b.onclick=()=>{cap.className=k;style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').remove();
-$('burn').disabled=false;say('Loaded '+f.name)}};
+$('burn').disabled=$('mp3').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -59,12 +59,12 @@ $('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationF
 const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
  for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(bin)};
 let actx,asrc;
-const audioOnly=()=>new Promise((res,rej)=>{ // ponytail: 32kbps opus, ~240KB/min, no size limit needed
+const audioOnly=()=>audioBlob?Promise.resolve(audioBlob):new Promise((res,rej)=>{ // ponytail: 32kbps opus, ~240KB/min, no size limit needed
  try{actx??=new AudioContext();asrc??=actx.createMediaElementSource(vid);
   let dst=actx.createMediaStreamDestination();asrc.disconnect();asrc.connect(dst);
   let mr=new MediaRecorder(dst.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:32000}),ch=[];
   mr.ondataavailable=e=>ch.push(e.data);
-  mr.onstop=()=>{let b=new Blob(ch,{type:'audio/webm'});b.size>1000?res(b):rej(Error('no audio'))};
+  mr.onstop=()=>{let b=new Blob(ch,{type:'audio/webm'});b.size>1000?res(audioBlob=b):rej(Error('no audio'))};
   mr.onerror=rej;vid.currentTime=0;vid.playbackRate=1;
   vid.onended=()=>mr.state!='inactive'&&mr.stop();
   actx.resume();vid.play().then(()=>mr.start(250)).catch(rej);
@@ -80,3 +80,9 @@ $('gem').onclick=async()=>{let body={};
  if(j.cues?.length){cues=j.cues;render()}
  $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
  say('Gemini done: '+cues.length+' lines')}catch(e){say('Gemini: '+e.message)}};
+
+$('mp3').onclick=async()=>{if(!file)return say('Upload video first');
+ try{let a=await audioOnly(),x=document.createElement('a');
+ x.href=URL.createObjectURL(a);x.download=file.name.replace(/\.[^.]+$/,'')+'.webm';x.click();
+ say('MP4 to MP3 converter: audio downloaded (.webm opus, Gemini uses same audio)')}
+ catch(e){say('Converter: '+e.message)}};
