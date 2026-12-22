@@ -189,7 +189,7 @@ const audioOnly=async()=>{if(audioBlob)return audioBlob;
  try{let b=await wavBlob(await decodeAudio());
   if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
  catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
-const GMODELS=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash','gemini-2.5-pro'];
+const GMODELS=['gemini-2.5-flash','gemini-3.5-flash-lite','gemini-2.0-flash','gemini-2.5-pro'];
 const gModel=(k,d)=>{try{let v=localStorage.getItem(k);return GMODELS.includes(v)?v:d}catch{return d}};
 const geminiCall=async(key,model,parts)=>{let r;
  try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
@@ -204,7 +204,7 @@ const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi h
  const prompt=body.prompt||`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`;
  const parts=[{text:prompt},...(body.parts||[])];
- const main=gModel('cap_gemini_model','gemini-2.5-flash'),fb=gModel('cap_gemini_fallback','gemini-2.5-flash-lite');
+ const main=gModel('cap_gemini_model','gemini-2.5-flash'),fb=gModel('cap_gemini_fallback','gemini-3.5-flash-lite');
  try{return await geminiCall(key,main,parts)}
  catch(e){if(!e.retry||fb==main)throw e;
   say('Model limit hit. Using fallback.');
@@ -303,7 +303,7 @@ $('apikey').onkeydown=e=>{if(e.key==='Enter')$('savekey').click()};
 $('clearkey').onclick=()=>{store.del();$('apikey').value='';keyState()};
 const modelState=()=>$('modelstate').textContent='Model: '+$('gmodel').value+' · Fallback: '+$('gfallback').value+' — high demand/fail par fallback auto try hoga.';
 $('gmodel').value=gModel('cap_gemini_model','gemini-2.5-flash');
-$('gfallback').value=gModel('cap_gemini_fallback','gemini-2.5-flash-lite');modelState();
+$('gfallback').value=gModel('cap_gemini_fallback','gemini-3.5-flash-lite');try{localStorage.setItem('cap_gemini_model',$('gmodel').value);localStorage.setItem('cap_gemini_fallback',$('gfallback').value)}catch{}modelState(); // purana 2.5-flash-lite saved -> 3.5 migrate
 $('gmodel').onchange=e=>{try{localStorage.setItem('cap_gemini_model',e.target.value)}catch{}modelState();say('✅ Gemini model saved: '+e.target.value)};
 $('gfallback').onchange=e=>{try{localStorage.setItem('cap_gemini_fallback',e.target.value)}catch{}modelState();say('✅ Fallback model saved: '+e.target.value)};
 
