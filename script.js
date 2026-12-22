@@ -1,11 +1,15 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
-const say=m=>{$('status').textContent=m;let s2=$('status2');if(s2)s2.textContent=m;$('skel').style.display=/working|transcribing|analyzing|Extracting|loading/i.test(m)?'block':'none'},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const say=m=>{let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
+$('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.textContent=m;s2.dataset.k=k}$('skel').style.display=k=='work'?'block':'none';
+let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
+t.className='show '+k;t.innerHTML='<b>'+({ok:'✓',err:'✕',work:'◌',info:'ℹ'}[k])+'</b><span></span><i></i>';t.querySelector('span').textContent=m;
+clearTimeout(t._h);if(k!='work')t._h=setTimeout(()=>t.className=k,4200)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('player').hidden=false;$('player').scrollIntoView({behavior:'smooth',block:'center'});
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';document.body.classList.add('editing');$('player').hidden=false;window.scrollTo({top:0,behavior:'smooth'});
 $('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=$('groq').disabled=false;audioBlob=null;decoded=null;say('Loaded '+f.name+' — ab Gemini / Groq / Whisper dabao')}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
