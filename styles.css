@@ -302,3 +302,19 @@ body.editing .hero .badge,body.editing .hero h1,body.editing .hero p,body.editin
 body.editing .choose{margin:0;padding:14px 16px;max-width:720px}
 body.editing .hero .oneclick{max-width:720px}
 body:not(.oc-running) #ocpop{display:none!important}
+
+/* Bug+comfort pass (UI/UX Pro Max/frontend-design/impeccable/taste/hallmark/web-guidelines) */
+:root{--tlabel:74px}
+#toast.show{pointer-events:auto}
+#toast button{width:36px;height:36px;min-height:36px}
+button,summary,.imp{min-height:44px}
+summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 2px}
+input,select,textarea{font-size:16px}
+.cue input:focus-visible,a:focus-visible,.imp:focus-within{outline:2px solid #fbbf24;outline-offset:2px}
+.empty,.tlhint,footer small{color:#a7a7c2}
+.tlbar{gap:8px}.tlbar button{min-height:40px;padding:8px 11px}
+.clip{height:28px;top:3px}
+.track{min-height:38px}
+#bar{max-width:min(94vw,520px);flex-wrap:wrap}
+#bar button:disabled{opacity:.4}
+@media(max-width:820px){:root{--tlabel:58px}.cue{grid-template-columns:52px 52px 1fr 40px}main{padding:12px}.card{padding:14px}.hero{padding-left:12px;padding-right:12px}}

@@ -47,7 +47,7 @@ style();
 let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
- file=f;audioBlob=null;decoded=null;words=[];manual=[];selClip=null;
+ file=f;audioBlob=null;decoded=null;words=[];manual=[];selClip=null;cues=[];cap.innerHTML='';$('analysis').hidden=true;$('q').value='';render();
  $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
@@ -57,14 +57,14 @@ const pick=()=>$('vfile').click();
 let lastPick='';const picked=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let k=f.name+f.size+f.lastModified;if(k==lastPick)return;lastPick=k;load(f);setTimeout(()=>{e.target.value='';lastPick=''},500)};
 $('vfile').addEventListener('change',picked);$('vfile').addEventListener('input',picked);
 ['dragover','drop'].forEach(ev=>addEventListener(ev,e=>e.preventDefault()));
-addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+addEventListener('drop',e=>{let f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)load(f)});
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
-function render(){$('enhance').disabled=!cues.length;$('count').textContent=cues.length||'';$('cues').innerHTML='';
+function render(){$('enhance').disabled=!cues.length;$('srt').disabled=!cues.length;document.querySelectorAll('#bar button')[0].disabled=!cues.length;$('count').textContent=cues.length||'';$('cues').innerHTML='';
 if(!cues.length)$('cues').innerHTML='<p class=empty>No captions yet.</p>';tl();cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
-d.innerHTML='<input><input><input><button class=alt>×</button>';
+d.innerHTML='<input aria-label="Start seconds" inputmode=decimal><input aria-label="End seconds" inputmode=decimal><input aria-label="Caption text"><button type=button class=alt aria-label="Delete caption line">×</button>';
 let[a,b,t,x]=d.children;a.value=c[0].toFixed(1);b.value=c[1].toFixed(1);t.value=c[2];
-a.onchange=()=>c[0]=+a.value||0;b.onchange=()=>c[1]=+b.value||0;t.oninput=()=>c[2]=t.value;
-x.onclick=()=>{cues.splice(i,1);render()};d.onclick=e=>{if(e.target!=x)vid.currentTime=c[0]};
+a.onchange=()=>{c[0]=Math.max(0,+a.value||0);if(c[1]<=c[0])c[1]=c[0]+.5;a.value=c[0].toFixed(1);b.value=c[1].toFixed(1);tl()};b.onchange=()=>{c[1]=Math.max(c[0]+.1,+b.value||c[0]+.5);b.value=c[1].toFixed(1);tl()};t.oninput=()=>c[2]=t.value;
+x.onclick=()=>{cues.splice(i,1);render()};d.onclick=e=>{if(!/INPUT|BUTTON/.test(e.target.tagName))vid.currentTime=c[0]};
 $('cues').append(d)})}
 const tlDur=()=>isFinite(vid.duration)&&vid.duration?vid.duration:Math.max(1,...cues.map(c=>c[1]),...manual.map(m=>m.t+1));
 const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
@@ -115,7 +115,7 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
   else if(m.kind=='effect')clip(le,m.t,1.1,'✦ '+m.val,sel?'fxclip man':'fxclip',sel,nt=>m.t=nt);
   else clip(ls,m.t,.6,'♪ '+m.val,'sfxclip man',sel,nt=>m.t=nt)});
  let tt=$('tltime');if(tt)tt.textContent=(vid.currentTime||0).toFixed(1)+'s / '+d.toFixed(1)+'s';
- let ph=$('play');if(ph&&d)ph.style.left='calc(74px + (100% - 74px) * '+(vid.currentTime||0)/d+')'};
+ let ph=$('play');if(ph&&d)ph.style.left='calc(var(--tlabel) + (100% - var(--tlabel)) * '+(vid.currentTime||0)/d+')'};
 const addClip=kind=>{let t=vid.currentTime||0;
  if(kind=='caption'){cues.push([t,t+2,'New caption']);cues.sort((a,b)=>a[0]-b[0]);selClip={type:'cue',i:cues.findIndex(c=>c[0]==t)}}
  else{let val=kind=='style'?$('tlstyle').value:kind=='effect'?$('tleffect').value:$('tlsfx').value;
@@ -199,7 +199,7 @@ $('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.
 vid.ontimeupdate=()=>{let t=vid.currentTime,st=styleAt(t);if(cap.className!=st){cap.className=st;style();lastCap=''}i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
 [...document.querySelectorAll('#tl .clip.capclip')].forEach((e,j)=>e.classList.toggle('on',j==i));
-if(vid.duration&&$('play'))$('play').style.left='calc(74px + (100% - 74px) * '+t/vid.duration+')';let tt=$('tltime');if(tt&&vid.duration)tt.textContent=t.toFixed(1)+'s / '+vid.duration.toFixed(1)+'s';
+if(vid.duration&&$('play'))$('play').style.left='calc(var(--tlabel) + (100% - var(--tlabel)) * '+t/vid.duration+')';let tt=$('tltime');if(tt&&vid.duration)tt.textContent=t.toFixed(1)+'s / '+vid.duration.toFixed(1)+'s';
 if(i<0){lastCap='';return cap.innerHTML=''}let c=cues[i],w=c[2].split(/\s+/),
 k=activeWord(c,t,w),key=i+':'+k+':'+cap.className+':'+cap.dataset.fx+':'+c[2];
 if(key==lastCap)return;lastCap=key;
@@ -209,14 +209,13 @@ if(!w.length)return say('Paste transcript first');
 let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;
 words=w.map((x,i)=>[i*p,(i+1)*p,x]);cues=[];regroup()};
 const pt=s=>s.trim().replace(',','.').split(':').reduce((a,v)=>a*60+ +v,0);
-$('imp').onchange=async e=>{let f=e.target.files[0];if(!f)return;let x=await f.text();
+$('imp').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;let x;try{x=await f.text()}catch{return say('File read fail. Dobara try karo')}if(!x.trim())return say('File khaali hai');
 if(!x.includes('-->')){$('tx').value=x;return $('make').click()}
 cues=x.split(/\n\s*\n/).flatMap(b=>{let m=b.match(/([\d:,.]+)\s*-->\s*([\d:,.]+)/);
 return m?[[pt(m[1]),pt(m[2]),b.split('\n').filter(l=>!l.includes('-->')&&!/^\d+$|^WEBVTT/.test(l.trim())).join(' ')]]:[]});
-words=[];regroup();say(cues.length+' imported')};
-const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));
-a.download=n;a.click()};
-$('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
+if(!cues.length)return say('Captions nahi mile is file me');words=[];regroup();say('✅ '+cues.length+' captions imported')};
+const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+$('srt').onclick=()=>{if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'))};
 const drawCap=(x,c,t)=>{let s=capSpec(styleAt(c[0])),w=capWords(c);if(!w.length)return;x.save();
 let fontOf=z=>`${s.italic?'italic ':''}${s.weight} ${z}px ${s.font}`;
 x.font=fontOf(s.size);try{x.letterSpacing=(s.size*(s.spacing||0))+'px'}catch{}
@@ -482,7 +481,7 @@ const store={get(){try{return localStorage.getItem('cap_gemini_key')}catch{retur
  set(v){try{localStorage.setItem('cap_gemini_key',v);return true}catch{return false}},
  del(){try{localStorage.removeItem('cap_gemini_key')}catch{}}};
 const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — Gemini transcribe/enhance ke liye key add karo.';
-$('gear').onclick=()=>{$('settings').hidden=!$('settings').hidden;keyState()};
+$('gear').onclick=()=>{let s=$('settings');s.hidden=!s.hidden;$('gear').setAttribute('aria-expanded',!s.hidden);if(!s.hidden)$('apikey').focus();keyState()};
 $('savekey').onclick=()=>{const k=$('apikey').value.trim();
  if(!k)return $('keystate').textContent='Paste a key first.';
  if(!store.set(k))return $('keystate').textContent='Browser blocked storage — key not saved.';
@@ -623,6 +622,7 @@ const groqFlow=async()=>{if(!file){say('Upload video first');return false}
   $('transcribe').disabled=false;return true}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail','','err');say('❌ '+shortErr(e))}
  $('transcribe').disabled=false;return false};
+const engLabel=()=>$('transcribe').textContent='✦ '+($('engine').value=='groq'?'Groq':'Gemini')+' transcribe — natural language, word timestamps';$('engine').onchange=engLabel;engLabel();
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
 
 // One Click AI Edit: live checklist, har step ek-ek tick
@@ -644,7 +644,7 @@ const ocWait=(from,to,pre='g')=>{ocRange=[from,to,pre];ocProg(from)};
 addEventListener('beforeunload',e=>{if(ocActive){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(ocActive&&document.hidden)$('ocpop').classList.add('warnflash')});
 const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
-$('occlose').onclick=$('ocok').onclick=()=>$('ocsummary').hidden=true;
+$('occlose').onclick=$('ocok').onclick=()=>{$('ocsummary').hidden=true;$('oneclick').focus()};addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('ocsummary').hidden)$('ocok').click();else if(!$('settings').hidden)$('gear').click()});
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
  let btn=$('oneclick');btn.disabled=true;ocActive=true;document.body.classList.add('oc-running');ocShown=0;ocRender();$('ocsummary').hidden=true;
  try{ocStep(0,'active');ocWait(5,40);
