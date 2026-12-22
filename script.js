@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
-const say=m=>{$('status').textContent=m;$('skel').style.display=/working|transcribing|analyzing|Extracting/.test(m)?'block':'none'},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const say=m=>{$('status').textContent=m;let s2=$('status2');if(s2)s2.textContent=m;$('skel').style.display=/working|transcribing|analyzing|Extracting|loading/i.test(m)?'block':'none'},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('player').hidden=false;$('player').scrollIntoView({behavior:'smooth',block:'center'});
-$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=$('groq').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
+$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=$('groq').disabled=false;audioBlob=null;decoded=null;say('Loaded '+f.name+' — ab Gemini / Groq / Whisper dabao')}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -67,33 +67,72 @@ $('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationF
 
 const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
  for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(bin)};
-let actx,asrc;
-const audioOnly=()=>audioBlob?Promise.resolve(audioBlob):new Promise((res,rej)=>{ // ponytail: 32kbps opus, ~240KB/min, no size limit needed
+let actx,asrc,decoded;
+// Direct decode from file — NO realtime playback (that was the failure: muted/disconnected, realtime wait, Safari MediaRecorder)
+const decodeAudio=async()=>{if(decoded)return decoded;
+ let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('WebAudio not supported');
+ let ctx=new AC();try{decoded=await ctx.decodeAudioData(await file.arrayBuffer())}finally{ctx.close()}
+ return decoded};
+const wavBlob=async buf=>{ // 16kHz mono PCM16 WAV: Gemini/Groq/Whisper-ready, ~1.9MB/min
+ let off=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*16000)),16000),
+ src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
+ let d=(await off.startRendering()).getChannelData(0),b=new ArrayBuffer(44+d.length*2),v=new DataView(b),
+ ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ ws(0,'RIFF');v.setUint32(4,36+d.length*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);
+ v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,d.length*2,true);
+ for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+ return new Blob([b],{type:'audio/wav'})};
+const captureAudio=()=>new Promise((res,rej)=>{ // last-resort fallback only
+ let mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+ if(!mime)return rej(Error('audio extract fail — doosra format try karo (MP4/WebM)'));
  try{actx??=new AudioContext();asrc??=actx.createMediaElementSource(vid);
-  let dst=actx.createMediaStreamDestination();asrc.disconnect();asrc.connect(dst);
-  let mr=new MediaRecorder(dst.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:32000}),ch=[];
+  let dst=actx.createMediaStreamDestination();asrc.disconnect();asrc.connect(dst);asrc.connect(actx.destination);
+  let mr=new MediaRecorder(dst.stream,{mimeType:mime,audioBitsPerSecond:32000}),ch=[],old=vid.onended;
   mr.ondataavailable=e=>ch.push(e.data);
-  mr.onstop=()=>{let b=new Blob(ch,{type:'audio/webm'});b.size>1000?res(audioBlob=b):rej(Error('no audio'))};
-  mr.onerror=rej;vid.currentTime=0;vid.playbackRate=1;
-  vid.onended=()=>mr.state!='inactive'&&mr.stop();
-  actx.resume();vid.play().then(()=>mr.start(250)).catch(rej);
-  say('Extracting audio… plays once, realtime')}catch(e){rej(e)}});
+  mr.onstop=()=>{vid.onended=old;let b=new Blob(ch,{type:mime.split(';')[0]});b.size>1000?res(audioBlob=b):rej(Error('no audio track mila'))};
+  mr.onerror=rej;vid.currentTime=0;vid.playbackRate=1;vid.muted=true;
+  vid.onended=()=>{vid.muted=false;mr.state!='inactive'&&mr.stop()};
+  actx.resume();mr.start(250);vid.play().catch(rej);
+  say('Extracting audio… fallback realtime play')}catch(e){rej(e)}});
+const audioOnly=async()=>{if(audioBlob)return audioBlob;
+ say('Extracting audio direct file se… (no realtime play)');
+ try{let b=await wavBlob(await decodeAudio());
+  if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
+ catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
+const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi hota — user key se direct
+ const prompt=`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
+Transcribe speech with accurate timings (Hinglish as spoken), short caption lines max 5 words.${body.text?' Transcript: '+body.text:''}`;
+ const parts=[{text:prompt}];if(body.data)parts.push({inline_data:{mime_type:body.mime||'audio/wav',data:body.data}});
+ let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+  {method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+   body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
+ let j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(j.error?.message||('Gemini '+r.status));
+ let t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+ return JSON.parse(t.replace(/^```json\s*|\s*```$/g,''))};
 $('gem').onclick=async()=>{let body={};
  if(file){say('Gemini working…');
-  try{let a=await audioOnly();body={data:await b64(a),mime:'audio/webm'};say('Gemini transcribing audio…')}
-  catch{body={data:await b64(file),mime:file.type||'video/mp4'}}}
+  try{let a=await audioOnly();body={data:await b64(a),mime:a.type||'audio/wav'};say('Gemini transcribing audio…')}
+  catch(e){if(file.size>15e6)return say('Gemini: audio extract fail ('+e.message+') — Groq ya Whisper try karo');
+   body={data:await b64(file),mime:file.type||'video/mp4'}}}
  else if($('tx').value.trim()){say('Gemini analyzing…');body={text:$('tx').value}}
  else return say('Upload video or paste transcript first');
- try{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...body,apiKey:store.get()||undefined})});
- let j=await r.json();if(!r.ok)throw Error(j.error||r.status);
- if(j.cues?.length){cues=j.cues;render()}
- $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
- say('Gemini done: '+cues.length+' lines')}catch(e){say('Gemini: '+e.message)}};
+ try{let key=store.get(),j;
+  if(key)j=await geminiDirect(key,body);
+  else{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+   j=await r.json().catch(()=>null);
+   if(!r.ok||!j)throw Error('Settings me apni Gemini key add karo (is site pe backend nahi hai), ya Groq/Whisper use karo');
+   if(j.error)throw Error(j.error)}
+  if(j.cues?.length){cues=j.cues.map(c=>[+c[0]||0,+c[1]||(+c[0]||0)+2,String(c[2]||'')]).filter(c=>c[2]);render()}
+  $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
+  say(cues.length?'Gemini done: '+cues.length+' lines':'Gemini: koi speech nahi mili — Groq/Whisper try karo')}
+ catch(e){say('Gemini: '+e.message)}};
 
 $('mp3').onclick=async()=>{if(!file)return say('Upload video first');
- try{let a=await audioOnly(),x=document.createElement('a');
- x.href=URL.createObjectURL(a);x.download=file.name.replace(/\.[^.]+$/,'')+'.webm';x.click();
- say('MP4 to MP3 converter: audio downloaded (.webm opus, Gemini uses same audio)')}
+ try{let a=await audioOnly(),x=document.createElement('a'),ext=a.type.includes('wav')?'.wav':a.type.includes('mp4')?'.m4a':'.webm';
+  x.href=URL.createObjectURL(a);x.download=file.name.replace(/\.[^.]+$/,'')+ext;x.click();
+  say('Audio downloaded ('+ext.slice(1)+') — Gemini/Groq same audio use karte hain')}
  catch(e){say('Converter: '+e.message)}};
 
 $('fs').onclick=e=>{e.stopPropagation();document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()};
@@ -147,8 +186,9 @@ try{say('Whisper loading model (~40MB first time)…');
   asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',
    {progress_callback:p=>p.status=='progress'&&say('Whisper model '+Math.round(p.progress||0)+'%')})}
  say('Whisper transcribing in browser…');
- let buf;try{buf=await new AudioContext().decodeAudioData((await file.arrayBuffer()).slice(0))}
- catch{buf=await new AudioContext().decodeAudioData((await (await audioOnly()).arrayBuffer()).slice(0))}
+ let buf;try{buf=await decodeAudio()}
+ catch{let AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+  try{buf=await ctx.decodeAudioData(await (await audioOnly()).arrayBuffer())}finally{ctx.close()}}
  let off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),
  src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
  let audio=(await off.startRendering()).getChannelData(0);
@@ -193,7 +233,8 @@ $('groq').onclick=async()=>{if(!file)return say('Upload video first');
  try{let a;try{a=await audioOnly()}catch{a=file}
   say('Groq Whisper transcribing…');
   let fd=new FormData();
-  fd.append('file',a,a===file?file.name:'audio.webm');
+  if(a.size>25e6)throw Error('audio 25MB se bada hai Groq free limit — chhoti clip ya Whisper use karo');
+  fd.append('file',a,a===file?file.name:'audio.'+(a.type.includes('wav')?'wav':a.type.includes('mp4')?'m4a':'webm'));
   fd.append('model','whisper-large-v3-turbo');
   fd.append('response_format','verbose_json');
   fd.append('timestamp_granularities[]','word');
