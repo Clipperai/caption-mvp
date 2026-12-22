@@ -4,13 +4,17 @@ $('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.
 let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
 t.className='show '+k;t.innerHTML='<b>'+({ok:'✓',err:'✕',work:'◌',info:'ℹ'}[k])+'</b><span></span><i></i>';t.querySelector('span').textContent=m;
 clearTimeout(t._h);if(k!='work')t._h=setTimeout(()=>t.className=k,4200)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
-b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
+['bold','karaoke','minimal','boxed','neon','kinetic','mega','turbo','glow','editorial','phantom','chroma','filament'].forEach(k=>{let b=document.createElement('button');
+b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'||k=='kinetic'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
-const style=()=>{let z=+$('size').value;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${$('pos').value}%;color:${$('col').value}`};
+const style=()=>{let z=+$('size').value;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${$('pos').value}%;color:${$('col').value};--hl:${$('hl').value}`};
 // Ek hi spec preview + ASS (MP4) + canvas (WebM): style, size, colors, highlight sab same
-const capSpec=()=>{let st=cap.className||'bold';return{st,size:+$('size').value*720/260,
-weight:st=='minimal'?600:800,upper:st=='bold',col:$('col').value,hl:$('hl').value,pos:+$('pos').value}};
+const CAPSTYLES={bold:{upper:1},karaoke:{},minimal:{weight:600},boxed:{},neon:{},
+kinetic:{upper:1,activeScale:1.18},mega:{upper:1,weight:900,stroke:.1},turbo:{upper:1,italic:1},
+glow:{glow:1},editorial:{font:'Georgia,serif',underline:1},phantom:{alpha:.45},
+chroma:{chroma:1},filament:{upper:1,weight:300,spacing:.12}};
+const capSpec=()=>{let st=cap.className||'bold';return{st,size:+$('size').value*720/260,weight:800,
+font:'system-ui',col:$('col').value,hl:$('hl').value,pos:+$('pos').value,...CAPSTYLES[st]}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec().upper?w.map(x=>x.toUpperCase()):w};
 const activeWord=(c,t,w)=>Math.min(w.length-1,Math.max(0,(t-c[0])/(c[1]-c[0]||1)*w.length|0));
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
@@ -57,7 +61,7 @@ vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1])
 if(vid.duration)$('play').style.left=t/vid.duration*100+'%';
 if(i<0)return cap.innerHTML='';let c=cues[i],w=c[2].split(/\s+/),
 k=activeWord(c,t,w);
-cap.innerHTML=w.map((s,j)=>`<span${j==k?` style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
+cap.innerHTML=w.map((s,j)=>`<span${j==k?` class=on style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
 $('make').onclick=()=>{let w=$('tx').value.trim().split(/\s+/).filter(Boolean);
 if(!w.length)return say('Paste transcript first');
 let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;
@@ -72,20 +76,30 @@ const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(ne
 a.download=n;a.click()};
 $('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
 const drawCap=(x,c,t)=>{let s=capSpec(),w=capWords(c);if(!w.length)return;x.save();
-x.font=`${s.weight} ${s.size}px system-ui`;x.textAlign='left';x.textBaseline='alphabetic';
+let fontOf=z=>`${s.italic?'italic ':''}${s.weight} ${z}px ${s.font}`;
+x.font=fontOf(s.size);try{x.letterSpacing=(s.size*(s.spacing||0))+'px'}catch{}
+x.textAlign='left';x.textBaseline='alphabetic';let k0=activeWord(c,t,w);
 let padX=s.st=='boxed'?s.size*.27:0,padY=s.st=='boxed'?s.size*.07:0,
 gap=x.measureText(' ').width,maxW=720*.88,lines=[[]],widths=[0];
-w.forEach((word,i)=>{let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?gap:0)+ww;
+w.forEach((word,i)=>{x.font=fontOf(s.size*(i==k0?(s.activeScale||1):1));
+let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?gap:0)+ww;
  if(lines[li].length&&widths[li]+add>maxW){lines.push([]);widths.push(0);li++;add=ww}
  lines[li].push([word,i,ww]);widths[li]+=add});
-let lh=s.size*1.25,base=1280*(1-s.pos/100)-(lines.length-1)*lh-s.size*.22,k=activeWord(c,t,w);
+let lh=s.size*1.25,base=1280*(1-s.pos/100)-(lines.length-1)*lh-s.size*.22,k=k0;
 lines.forEach((line,li)=>{let cx=(720-widths[li])/2,y=base+li*lh;
  line.forEach(([word,i,ww])=>{
   if(s.st=='boxed'){x.shadowColor='transparent';x.shadowBlur=0;x.fillStyle='rgba(0,0,0,.8)';
    x.beginPath();x.roundRect?x.roundRect(cx,y-s.size-padY,ww,s.size*1.18+padY*2,s.size*.27):x.rect(cx,y-s.size-padY,ww,s.size*1.18+padY*2);x.fill()}
+  x.font=fontOf(s.size*(i==k?(s.activeScale||1):1));
+  x.globalAlpha=s.alpha&&i!=k?s.alpha:1;
   if(s.st=='neon'){x.shadowColor='#ffd166';x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
+  else if(s.glow){x.shadowColor=s.hl;x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
+  else if(s.chroma){x.shadowColor=s.hl;x.shadowBlur=0;x.shadowOffsetX=s.size*.09;x.shadowOffsetY=s.size*.09}
   else{x.shadowColor='#000';x.shadowBlur=s.size*.33;x.shadowOffsetX=0;x.shadowOffsetY=s.size*.07}
-  x.fillStyle=i==k?s.hl:s.col;x.fillText(word,cx+padX,y);cx+=ww+gap})});x.restore()};
+  if(s.stroke){x.strokeStyle='#000';x.lineWidth=s.size*s.stroke;x.lineJoin='round';x.strokeText(word,cx+padX,y)}
+  x.fillStyle=i==k?s.hl:s.col;x.fillText(word,cx+padX,y);
+  if(s.underline&&i==k){x.shadowColor='transparent';x.fillStyle=s.hl;x.fillRect(cx+padX,y+s.size*.14,ww-padX*2,s.size*.06)}
+  cx+=ww+gap})});x.restore()};
 const burnWebM=()=>new Promise(async(res,rej)=>{try{
 let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
 let x=cv.getContext('2d'),s=cv.captureStream(30);
@@ -98,6 +112,7 @@ const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/web
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captioned.webm';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('prog').textContent='✅ Downloaded captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB)';
+ eprog(100,'✓ Downloaded','captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
  say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
 mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=finish;
 mr.onerror=()=>rej(Error('WebM recording ruk gayi'));
@@ -109,7 +124,9 @@ let k=Math.max(720/(vid.videoWidth||720),1280/(vid.videoHeight||1280)),w=(vid.vi
 x.fillStyle='#000';x.fillRect(0,0,720,1280);x.drawImage(vid,(720-w)/2,(1280-h)/2,w,h);
 let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
 if(c)drawCap(x,c,vid.currentTime)
-$('prog').textContent='WebM final video ban raha hai… '+(vid.duration?Math.min(100,vid.currentTime/vid.duration*100|0):0)+'%';
+let wp=vid.duration?Math.min(95,10+vid.currentTime/vid.duration*85|0):10;
+$('prog').textContent='WebM final video ban raha hai… '+wp+'%';
+eprog(wp,'WebM render ho raha hai…','Captions burn ho rahe hain, tab band mat karo');
 requestAnimationFrame(draw)})()}catch(e){rej(e)}});
 
 const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
@@ -175,35 +192,38 @@ $('q').oninput=e=>document.querySelectorAll('.cue').forEach(d=>d.style.display=d
 const at=t=>{t=Math.max(0,t);let h=t/3600|0,m=t/60%60|0,s=t%60;return `${h}:${String(m).padStart(2,'0')}:${s.toFixed(2).padStart(5,'0')}`},
 ac=h=>'&H00'+h.slice(5,7)+h.slice(3,5)+h.slice(1,3); // #rrggbb -> ASS &HAABBGGRR
 function makeASS(){let s=capSpec(),fs=Math.round(s.size),box=s.st=='boxed'?3:1,
-out=s.st=='neon'?'&H0066D1FF':s.st=='boxed'?'&H33000000':'&H00000000',
-ow=s.st=='neon'?Math.max(3,Math.round(fs*.14)):s.st=='boxed'?Math.max(4,Math.round(fs*.18)):Math.max(2,Math.round(fs*.06)),
-shadow=s.st=='neon'||s.st=='boxed'?0:Math.max(1,Math.round(fs*.05)),
+out=s.st=='neon'?'&H0066D1FF':s.glow?ac(s.hl):s.st=='boxed'?'&H33000000':'&H00000000',
+ow=s.st=='neon'||s.glow?Math.max(3,Math.round(fs*.14)):s.st=='boxed'?Math.max(4,Math.round(fs*.18)):s.stroke?Math.max(3,Math.round(fs*.09)):Math.max(2,Math.round(fs*.06)),
+shadow=s.st=='neon'||s.glow||s.st=='boxed'?0:s.chroma?Math.max(2,Math.round(fs*.09)):Math.max(1,Math.round(fs*.05)),
+back=s.chroma?ac(s.hl):'&H33000000',font=s.font.startsWith('Georgia')?'Georgia':'Arial',
 mv=Math.round(1280*s.pos/100),ml=Math.round(720*.06);
-return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Cap,Arial,${fs},${ac(s.col)},${ac(s.col)},${out},&H33000000,${s.weight>=700?-1:0},0,0,0,100,100,0,0,${box},${ow},${shadow},2,${ml},${ml},${mv},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`+
+return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Cap,${font},${fs},${ac(s.col)},${ac(s.col)},${out},${back},${s.weight>=700?-1:0},${s.italic?-1:0},0,0,100,100,${Math.round(fs*(s.spacing||0))},0,${box},${ow},${shadow},2,${ml},${ml},${mv},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`+
 cues.flatMap(c=>{let w=capWords(c).map(x=>x.replace(/[\\{}]/g,''));if(!w.length)return[];
 let d=(c[1]-c[0])/w.length;
 return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k+1)*d)},Cap,,0,0,0,,`+
-w.map((x,i)=>i==k?`{\\1c${ac(s.hl)}&}${x}{\\1c${ac(s.col)}&}`:x).join(' '))}).join('\n')+'\n'}
+w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
-$('final').disabled=true;fflog='';
+$('final').disabled=true;fflog='';epT0=Date.now();
+eprog(5,'Final video shuru…','Chosen style me captions burn honge');
 try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait karo');
- $('prog').textContent='Loading…';
+ $('prog').textContent='Loading…';eprog(12,'Engine loading…','Pehli baar ~31MB load hoga');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
  ffm=new FFmpegWASM.FFmpeg();
  ffm.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-3000));
- ffm.on('progress',({progress})=>{if(progress>=0&&progress<=1)$('prog').textContent='MP4 ban raha hai… '+(progress*100|0)+'%'});
+ ffm.on('progress',({progress})=>{if(progress>=0&&progress<=1){$('prog').textContent='MP4 ban raha hai… '+(progress*100|0)+'%';eprog(35+progress*55,'MP4 render ho raha hai…','Captions burn ho rahe hain, tab band mat karo')}});
  let tb=FFmpegUtil.toBlobURL,core='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
  // Root fix: classWorkerURL bina worker GitHub Pages origin se 404 hota tha -> MP4 hamesha fail
  await ffm.load({classWorkerURL:await tb('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
   coreURL:await tb(core+'/ffmpeg-core.js','text/javascript'),
   wasmURL:await tb(core+'/ffmpeg-core.wasm','application/wasm')})}
  say('MP4 final video ban raha hai… tab band mat karo');
+ eprog(28,'Video taiyaar kar raha hai…','Chosen caption style apply ho raha hai');
  let ext=(file.name.match(/\.(mp4|mov|webm|mkv|avi|m4v)$/i)||['','.mp4'])[0].toLowerCase()||'.mp4';
  for(let f of['in'+ext,'caps.ass','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
@@ -218,12 +238,15 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  a.href=URL.createObjectURL(blob);a.download='captioned.mp4';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('prog').textContent='✅ Downloaded captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)';
+ eprog(100,'✓ Downloaded','captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
  say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
 catch(e){console.warn('MP4 export:',e,fflog);
  say('MP4 skip — WebM final video bana raha hai…');
  $('prog').textContent='WebM final video ban raha hai…';
+ eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
  try{await burnWebM()}
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
+  eprog(100,'✕ Final video fail',e2.message,'err');
   say('❌ Final video nahi bana: '+e2.message+' — chhoti clip try karo ya .srt caption file download kar lo')}}
 $('final').disabled=false};
 
@@ -254,10 +277,13 @@ $('savegroq').onclick=()=>{const k=$('groqkey').value.trim();
 $('groqkey').onkeydown=e=>{if(e.key==='Enter')$('savegroq').click()};
 $('cleargroq').onclick=()=>{gstore.del();$('groqkey').value='';groqState()};
 let gpTimer,gpT0;
-const gprog=(pct,label,step,cls='')=>{let p=$('gprog');p.hidden=false;p.className=cls;
+let epT0;
+const progBar=(pre,t0,pct,label,step,cls='')=>{let p=$(pre+'prog');if(!p)return;p.hidden=false;p.className=cls;
  pct=Math.max(0,Math.min(100,Math.round(pct)));p.setAttribute('aria-valuenow',pct);
- $('gpfill').style.width=pct+'%';$('gppct').textContent=pct+'%';
- $('gplabel').textContent=label;$('gpstep').textContent=step+(gpT0?' · '+((Date.now()-gpT0)/1e3).toFixed(0)+'s':'')};
+ $(pre+'pfill').style.width=pct+'%';$(pre+'ppct').textContent=pct+'%';
+ $(pre+'plabel').textContent=label;$(pre+'pstep').textContent=step+(t0?' · '+((Date.now()-t0)/1e3).toFixed(0)+'s':'')};
+const gprog=(pct,label,step,cls='')=>progBar('g',gpT0,pct,label,step,cls);
+const eprog=(pct,label,step,cls='')=>progBar('e',epT0,pct,label,step,cls);
 const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
  x.open('POST','https://api.groq.com/openai/v1/audio/transcriptions');
  x.setRequestHeader('Authorization','Bearer '+key);
@@ -267,6 +293,13 @@ const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
  x.onerror=()=>{clearInterval(gpTimer);rej(Error('network fail — internet check karo'))};
  x.send(fd);let p=60;gpTimer=setInterval(()=>{p=Math.min(90,p+1);
   gprog(p,'Groq transcribing…','Natural language me likh raha hai, translate nahi')},700)});
+const renderAnalysis=a=>{let box=$('analysis');if(!a)return;
+ if(typeof a=='string')a={tip:a};
+ let meta=[['hook','🎯','Hook'],['fillers','🗣','Filler words'],['silences','✂️','Silences / cuts'],['tip','💡','Tip']];
+ box.innerHTML='<h4 class=sub>Gemini analysis</h4><div class=acards>'+meta.filter(([k])=>a[k]).map(([k,ic,label])=>{
+  let v=String(a[k]),score=k=='hook'?(v.match(/\d+(?:\.\d+)?\s*\/\s*10|\d+\s*%/)||[])[0]:'';
+  return `<div class="acard a-${k}"><small>${ic} ${label}</small>${score?`<b class=ascore>${esc(score)}</b>`:''}<p>${esc(v)}</p></div>`}).join('')+'</div>';
+ box.hidden=false};
 const engineName=()=>$('engine').value=='groq'?'Groq':'Gemini';
 $('engine').onchange=()=>$('transcribe').textContent='✦ '+engineName()+' transcribe — natural language, word timestamps';
 const fakeProg=(from,to,label,step)=>{let p=from;clearInterval(gpTimer);
@@ -286,7 +319,7 @@ const geminiFlow=async()=>{const key=store.get();
   cues=(j.cues||[]).map(c=>[+c[0]||0,+c[1]||(+c[0]||0)+2,String(c[2]||'').trim()]).filter(c=>c[2]&&c[1]>c[0]);
   if(!cues.length)throw Error('Gemini returned no captions');
   words=[];regroup();
-  if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
+  renderAnalysis(j.analysis);
   gprog(100,'✓ Done','Gemini transcription complete','done');
   say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''))}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail',e.message,'err');say('Gemini transcribe: '+e.message)}
@@ -337,7 +370,7 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
   gprog(96,'Gemini analyze…','Groq transcript par analysis');
   say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
   try{let j=await geminiAnalyze(cues.map(c=>c[2]).join(' '));
-   if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
+   renderAnalysis(j.analysis);
    gprog(100,'✓ Done','Groq transcription + Gemini analysis complete','done');
    say('Groq + Gemini done: '+cues.length+' lines + analysis')}
   catch(e){gprog(100,'✓ Groq done','Captions ready — analysis skip','done');

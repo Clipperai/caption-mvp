@@ -111,13 +111,13 @@ main>section:last-child{display:block}
 @media(prefers-reduced-motion:reduce){#toast,#toast i,#toast.work b{animation:none;transition:none}}
 /* Groq language + professional progress */
 .glang{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;font-size:13px;color:#cbd5e1}.glang select{flex:1;max-width:320px;padding:9px;border-radius:10px;background:#17172a;color:#fff;border:1px solid #3b3b5c}
-#gprog{margin:10px 0;padding:12px;border:1px solid #f59e0b66;border-radius:14px;background:#17172acc}
-.gprow{display:flex;justify-content:space-between;align-items:center;font-size:13px}.gprow b{color:#fbbf24}#gppct{font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+#gprog,#eprog{margin:10px 0;padding:12px;border:1px solid #f59e0b66;border-radius:14px;background:#17172acc}
+.gprow{display:flex;justify-content:space-between;align-items:center;font-size:13px}.gprow b{color:#fbbf24}#gppct,#eppct{font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
 .gptrack{height:10px;margin:8px 0 6px;border-radius:99px;background:#262640;overflow:hidden}
-#gpfill{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#f97316,#22c55e);transition:width .35s ease}
-#gpstep{color:#94a3b8}
-#gprog.done{border-color:#22c55e88}#gprog.done .gprow b{color:#4ade80}
-#gprog.err{border-color:#ef444488}#gprog.err .gprow b{color:#f87171}#gprog.err #gpfill{background:#ef4444}
+#gpfill,#epfill{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#f97316,#22c55e);transition:width .35s ease}
+#gpstep,#epstep{color:#94a3b8}
+#gprog.done,#eprog.done{border-color:#22c55e88}#gprog.done .gprow b,#eprog.done .gprow b{color:#4ade80}
+#gprog.err,#eprog.err{border-color:#ef444488}#gprog.err .gprow b,#eprog.err .gprow b{color:#f87171}#gprog.err #gpfill,#epfill{background:#ef4444}
 
 .sub{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#f59e0b}
 
@@ -129,3 +129,32 @@ main>section:last-child{display:block}
 
 /* Caption size stage ke proportion me — preview aur export same dikhe */
 #stage{container-type:inline-size}
+
+/* Naye styles preview — export spec se match */
+.kinetic,.mega,.turbo,.filament{text-transform:uppercase}
+.kinetic span.on{font-size:1.18em}
+.mega{font-weight:900;-webkit-text-stroke:.1em #000}
+.turbo{font-style:italic}
+.glow{text-shadow:0 0 .47em var(--hl,#facc15)}
+.editorial{font-family:Georgia,serif}
+.editorial span.on{text-decoration:underline;text-decoration-color:var(--hl,#facc15);text-decoration-thickness:.06em;text-underline-offset:.14em}
+.phantom span{opacity:.45}.phantom span.on{opacity:1}
+.chroma{text-shadow:.09em .09em 0 var(--hl,#facc15)}
+.filament{font-weight:300;letter-spacing:.12em}
+.s-kinetic b{text-transform:uppercase}.s-kinetic b mark{background:none;color:#facc15;font-size:1.18em}
+.s-mega b{text-transform:uppercase;font-weight:900;-webkit-text-stroke:1px #000}
+.s-turbo b{text-transform:uppercase;font-style:italic}
+.s-glow b{text-shadow:0 0 12px #facc15}
+.s-editorial b{font-family:Georgia,serif}
+.s-phantom b{opacity:.55}
+.s-chroma b{text-shadow:3px 3px 0 #facc15}
+.s-filament b{text-transform:uppercase;font-weight:300;letter-spacing:.12em}
+/* Gemini analysis cards */
+#analysis{margin-top:10px}.acards{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(max-width:560px){.acards{grid-template-columns:1fr}}
+.acard{background:#0a0a15;border:1px solid #2a2a44;border-left:4px solid #f59e0b;border-radius:13px;padding:11px 13px}
+.acard small{display:block;color:#9b9bb4;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.acard p{margin:5px 0 0;color:#ffe4b5;font-size:14px;line-height:1.45}
+.ascore{display:block;font-size:26px;color:#4ade80;margin-top:2px}
+.a-hook{border-left-color:#22c55e}.a-fillers{border-left-color:#f59e0b}
+.a-silences{border-left-color:#38bdf8}.a-tip{border-left-color:#e879f9}
