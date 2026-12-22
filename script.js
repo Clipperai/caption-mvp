@@ -1,4 +1,7 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1;
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');
+// Caption/effect defaults — alag sections nahi, sab timeline toolbar se add hota hai
+const cfg={size:30,pos:14,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
+try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v})}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1;
 const shortErr=e=>{let m=String(e&&e.message||e||'');
  if(/high demand|overload|unavailable|quota|rate.?limit|429|503|resource_exhausted/i.test(m))return 'Model limit hit. Try again later.';
  if(/api.?key|invalid.*key|permission|unauthor|401|403/i.test(m))return 'Invalid API key. Settings check karo.';
@@ -23,10 +26,7 @@ t.innerHTML='<b>'+({ok:'✓',err:'✕',info:'ℹ'}[k])+'</b><span></span><button
 t.querySelector('span').textContent=m.replace(/^[✅❌]\s*/,'');
 t.querySelector('button').onclick=()=>{clearTimeout(t._h);t.className=k;t._m=''};
 clearTimeout(t._h);t._h=setTimeout(()=>{t.className=k;t._m=''},3500)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-['bold','karaoke','minimal','boxed','neon','kinetic','mega','turbo','glow','editorial','phantom','chroma','filament','xray','beast','colorpop','popsnap','blockdrop','blurslide','lumen','halation','voltage','hero'].forEach(k=>{let b=document.createElement('button');
-b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'||k=='kinetic'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+({colorpop:'color pop',popsnap:'pop snap',blockdrop:'block drop',blurslide:'blur slide',xray:'x-ray'}[k]||k)+'</small>';
-b.onclick=()=>{cap.dataset.base=k;cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
-const style=()=>{let z=+$('size').value;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${$('pos').value}%;color:${$('col').value};--hl:${$('hl').value}`;cap.dataset.fx=capSpec().fx||'none'};
+const style=()=>{let z=cfg.size;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${cfg.pos}%;color:${cfg.col};--hl:${cfg.hl}`;cap.dataset.fx=capSpec().fx||'none'};
 // Ek hi spec preview + ASS (MP4) + canvas (WebM): style, size, colors, highlight sab same
 const CAPSTYLES={bold:{upper:1,fx:'pop'},karaoke:{fx:'glow'},minimal:{weight:600,fx:'fade'},boxed:{block:1,fx:'slide'},neon:{fx:'glow'},
 kinetic:{upper:1,activeScale:1.18,fx:'pop'},mega:{upper:1,weight:900,stroke:.1,fx:'bounce'},turbo:{upper:1,italic:1,fx:'slide'},
@@ -39,11 +39,11 @@ blockdrop:{upper:1,block:1,fx:'bounce'},blurslide:{fx:'blurslide'},
 lumen:{upper:1,weight:300,spacing:.3,glow:1,fx:'fade'},halation:{italic:1,glow:1,fx:'glow'},
 voltage:{upper:1,italic:1,stroke:.06,fx:'shake'},hero:{upper:1,weight:900,spacing:.05,alpha:.85,fx:'pop'}};
 const styleAt=t=>{let m=manual.filter(x=>x.kind=='style'&&x.t<=t+.001).sort((a,b)=>b.t-a.t)[0];return m?m.val:(cap.dataset.base||cap.className||'bold')};
-const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:+$('size').value*720/260,weight:800,
-font:'system-ui',col:$('col').value,hl:$('hl').value,pos:+$('pos').value,...CAPSTYLES[st],fx:($('fx')&&$('fx').value!='auto')?$('fx').value:(CAPSTYLES[st]||{}).fx}};
+const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:cfg.size*720/260,weight:800,
+font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec(styleAt(c[0])).upper?w.map(x=>x.toUpperCase()):w};
 const activeWord=(c,t,w)=>Math.min(w.length-1,Math.max(0,(t-c[0])/(c[1]-c[0]||1)*w.length|0));
-['size','pos','col','hl'].forEach(i=>$(i).oninput=style);if($('fx'))$('fx').onchange=()=>{lastCap='';style()};style();
+style();
 let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
@@ -74,12 +74,14 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
   <select id=tlstyle aria-label="Caption template">${Object.keys(CAPSTYLES).map(k=>`<option ${k=='editorial'?'selected':''}>${k}</option>`).join('')}</select><button type=button data-add=style>+ Template</button>
   <select id=tleffect aria-label="Video effect"><option value=auto>Auto zoom</option><option value=crash>Crash zoom</option><option value=punch>Punch zoom</option><option value=fade>Fade</option><option value=flash>Flash</option><option value=slide>Slide</option></select><button type=button data-add=effect>+ Effect</button>
   <select id=tlsfx aria-label="SFX"><option>pop</option><option>whoosh</option><option>click</option><option>ding</option></select><button type=button data-add=sfx>+ SFX</button>
-  <button type=button id=tldel>🗑 Delete</button><label>Zoom <input id=tlzoom type=range min=1 max=6 step=.5 value=1></label></div>
+  <button type=button id=tldel>🗑 Delete</button><label>Words <select id=tlwps aria-label="Words on screen">${[1,2,3,4,5,6,8].map(n=>`<option ${n==cfg.wps?'selected':''}>${n}</option>`).join('')}</select></label><label>Zoom <input id=tlzoom type=range min=1 max=6 step=.5 value=1 aria-label="Timeline zoom"></label></div>
   <div class=tlscroll><div class=tlinner><div class=tlruler></div><div class=tllanes><div id=play></div></div></div></div>
   <small class=tlhint>Playhead par add karo · clip drag = move · click = select/seek · auto beats One Click rules se</small>`;
   box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addClip(b.dataset.add));
   box.querySelector('#tldel').onclick=delClip;
   box.querySelector('#tlzoom').oninput=e=>{tlZoom=+e.target.value;tl()};
+  box.querySelector('#tlwps').onchange=e=>{cfg.wps=+e.target.value;regroup()};
+  box.querySelector('#tlsfx').onchange=e=>{try{sfxCtx??=new AudioContext();sfxCtx.resume();playSfx(e.target.value,sfxCtx)}catch{}};
  }
  let inner=box.querySelector('.tlinner'),lanes=box.querySelector('.tllanes'),ruler=box.querySelector('.tlruler');
  inner.style.width=(tlZoom*100)+'%';
@@ -125,18 +127,17 @@ const delClip=()=>{if(!selClip)return say('Pehle timeline clip select karo');
 addEventListener('keydown',e=>{if((e.key=='Delete'||e.key=='Backspace')&&selClip&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))delClip()});
 vid.onloadedmetadata=()=>{tl();if(file)say('✅ Ready '+file.name+(vid.duration?' · '+Math.round(vid.duration)+'s':'')+' — ab transcribe dabao')};
 vid.onerror=()=>{if(file)say('✅ Loaded '+file.name+' — preview nahi chala, transcribe dabao')};
-const regroup=()=>{let n=+$('wps').value||3;
+const regroup=()=>{let n=cfg.wps||3;
  if(!words.length&&cues.length)cues.forEach(c=>{let w=c[2].split(/\s+/).filter(Boolean),p=(c[1]-c[0])/Math.max(1,w.length);
   w.forEach((x,i)=>words.push([c[0]+i*p,c[0]+(i+1)*p,x]))});
  if(!words.length)return;cues=[];
  for(let i=0;i<words.length;i+=n){let w=words.slice(i,i+n);
   cues.push([w[0][0],w[w.length-1][1],w.map(x=>x[2]).join(' ')])}
  render();say('Words on screen: '+n+' — '+cues.length+' lines')};
-$('wps').onchange=regroup;
 // Video effects — editor-style placement: same effect pure video nahi, sirf beats par.
 // Hook=crash+flash+whoosh, emphasis=punch+pop, topic=slide/fade+whoosh, payoff=ding.
 // Ek hi beats() spec preview + WebM + MP4. SFX original synth (free/commercial), max ~1/2sec.
-const vfx=()=>({zoom:$('zoom').value,tr:$('trans').value,sfx:$('sfx').value});
+const vfx=()=>({zoom:cfg.zoom,tr:cfg.trans,sfx:cfg.sfx});
 const EMPH=/\d|!|\?|\b(stop|never|always|secret|important|best|free|galti|dhyaan|dekho|suno|samjho|yaad|asli|badi|galat|sahi|trick|hack|warning|mat|nahi|kyun|kaise)\b/i;const CAPS=/\b[A-Z]{3,}\b/;
 const beats=()=>{let{zoom,tr,sfx}=vfx(),cs=[...cues].sort((a,b)=>a[0]-b[0]);
  let out=[],last=-9,topicN=0;
@@ -193,10 +194,6 @@ const vfxFrame=()=>{let t=vid.currentTime,tr=transTypeAt(t),p=transAt(t);
 vid.addEventListener('play',()=>{cancelAnimationFrame(vfxRaf);lastT=vid.currentTime-.01;vfxFrame()});
 vid.addEventListener('pause',()=>{cancelAnimationFrame(vfxRaf);vid.style.transform='';$('vfxo').style.opacity=0});
 vid.addEventListener('seeked',()=>{lastT=vid.currentTime;if(vid.paused)vfxFrame()});
-['zoom','trans','sfx'].forEach(id=>{try{let v=localStorage.getItem('cap_'+id);if(v)$(id).value=v}catch{}
- $(id).onchange=()=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}tl();if(vid.paused)vfxFrame()}});
-$('sfxtest').onclick=()=>{try{sfxCtx??=new AudioContext();sfxCtx.resume();
- playSfx(vfx().sfx=='none'?'pop':vfx().sfx,sfxCtx)}catch{}};
 
 $('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
 vid.ontimeupdate=()=>{let t=vid.currentTime,st=styleAt(t);if(cap.className!=st){cap.className=st;style();lastCap=''}i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
@@ -206,7 +203,7 @@ if(vid.duration&&$('play'))$('play').style.left='calc(74px + (100% - 74px) * '+t
 if(i<0){lastCap='';return cap.innerHTML=''}let c=cues[i],w=c[2].split(/\s+/),
 k=activeWord(c,t,w),key=i+':'+k+':'+cap.className+':'+cap.dataset.fx+':'+c[2];
 if(key==lastCap)return;lastCap=key;
-cap.innerHTML=w.map((s,j)=>`<span${j==k?` class=on style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
+cap.innerHTML=w.map((s,j)=>`<span${j==k?` class=on style=color:${cfg.hl}`:''}>${esc(s)}</span>`).join(' ')};
 $('make').onclick=()=>{let w=$('tx').value.trim().split(/\s+/).filter(Boolean);
 if(!w.length)return say('Paste transcript first');
 let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;
@@ -660,11 +657,10 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(1,enh?'done':'skip');
   ocStep(2,'active');ocProg(72);
   cap.dataset.base='editorial';cap.className='editorial';lastCap='';
-  document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x.classList.contains('s-editorial')));
   style();await ocPause(450);ocStep(2,'done');
   ocStep(3,'active');ocProg(80);
-  $('zoom').value='auto';$('trans').value='fade';$('sfx').value='pop';
-  ['zoom','trans','sfx'].forEach(id=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}});
+  cfg.zoom='auto';cfg.trans='fade';cfg.sfx='pop';
+  ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
   if(vid.paused)vfxFrame();
   await ocPause(450);ocStep(3,'done');
   ocStep(4,'active');ocProg(86);render();
