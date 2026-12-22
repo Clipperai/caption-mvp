@@ -203,3 +203,11 @@ main>section:last-child{display:block}
 #toast button{flex:none;width:28px;height:28px;border:0;border-radius:50%;background:#ffffff14;color:#fff;font-size:18px;line-height:1;cursor:pointer}
 #toast button:hover{background:#ffffff2b}
 #toast.err{box-shadow:0 18px 44px #000c,0 0 0 1px #ef444433}
+
+/* Collapsible sections: default band, tap = khule (native details, no JS) */
+details.card>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;padding:2px 0}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:'▾';margin-left:auto;color:#fbbf24;transition:transform .25s}
+details.card[open]>summary::after{transform:rotate(180deg)}
+details.card>summary em{font-style:normal;background:#f97316;color:#fff;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:13px;flex:none}
+details.card:not([open]){padding-top:14px;padding-bottom:14px}
