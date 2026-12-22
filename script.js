@@ -5,7 +5,7 @@ b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('stage').classList.remove('small');
 $('burn').disabled=$('mp3').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
