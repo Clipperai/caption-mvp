@@ -1,11 +1,11 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],rec,on,file;
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file;
 const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.textContent=k;b.className='alt';b.onclick=()=>{cap.className=k;style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').remove();
-$('auto').disabled=$('burn').disabled=false;say('Loaded '+f.name)}};
+$('burn').disabled=false;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -34,20 +34,6 @@ if(!x.includes('-->')){$('tx').value=x;return $('make').click()}
 cues=x.split(/\n\s*\n/).flatMap(b=>{let m=b.match(/([\d:,.]+)\s*-->\s*([\d:,.]+)/);
 return m?[[pt(m[1]),pt(m[2]),b.split('\n').filter(l=>!l.includes('-->')&&!/^\d+$|^WEBVTT/.test(l.trim())).join(' ')]]:[]});
 render();say(cues.length+' imported')};
-$('auto').onclick=()=>{let SR=window.webkitSpeechRecognition||window.SpeechRecognition;
-if(!SR)return say('No speech recognition here. Use Chrome / paste / SRT.');
-rec=new SR;Object.assign(rec,{lang:$('lang').value,continuous:true,interimResults:true});
-on=1;$('stop').disabled=false;let st,last='';
-rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){let r=e.results[i];st??=vid.currentTime;
-if(!r.isFinal){cap.textContent=r[0].transcript;continue}
-let s=r[0].transcript.trim();if(s&&s!=last){last=s;cues.push([st,Math.max(st+.8,vid.currentTime),s]);
-cues.sort((a,b)=>a[0]-b[0]);render()}st=null}};
-rec.onerror=e=>say('Error: '+e.error+'. Paste also works.');
-rec.onend=()=>on&&setTimeout(()=>{try{rec.start()}catch{}},400);
-vid.currentTime=0;vid.play();
-try{rec.start(vid.captureStream().getAudioTracks()[0]||(()=>{throw 0})());say('Listening to video audio…')}
-catch{try{rec.start();say('Listening via mic…')}catch{say('Could not start. Paste transcript.')}}};
-$('stop').onclick=()=>{on=0;$('stop').disabled=true;rec?.stop();say(cues.length+' lines')};
 const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));
 a.download=n;a.click()};
 $('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
