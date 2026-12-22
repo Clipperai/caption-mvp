@@ -295,3 +295,10 @@ body:not(.editing) #bar,body:not(.editing) #exportCard{display:none}
 #play:before{content:"▼";position:absolute;top:-2px;left:-6px;color:#facc15;font-size:11px}
 .tlhint{display:block;padding:6px 8px;color:#8b8ba3;font-size:11px}
 @media(max-width:820px){#tl{height:auto}.tlabel{flex-basis:58px;font-size:10px}#play{left:58px}}
+
+/* Layout: One Click top par upload ke neeche, phir normal editing; checklist sirf run par */
+body.editing .hero{display:block;padding:16px 16px 2px}
+body.editing .hero .badge,body.editing .hero h1,body.editing .hero p,body.editing .hero .phone,body.editing .hero .trust{display:none}
+body.editing .choose{margin:0;padding:14px 16px;max-width:720px}
+body.editing .hero .oneclick{max-width:720px}
+body:not(.oc-running) #ocpop{display:none!important}

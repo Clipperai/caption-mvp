@@ -48,7 +48,7 @@ let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];manual=[];selClip=null;
- $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('player').append(oc)}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
+ $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
@@ -649,11 +649,11 @@ document.addEventListener('visibilitychange',()=>{if(ocActive&&document.hidden)$
 const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
 $('occlose').onclick=$('ocok').onclick=()=>$('ocsummary').hidden=true;
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
- let btn=$('oneclick');btn.disabled=true;ocActive=true;ocShown=0;ocRender();$('ocsummary').hidden=true;
+ let btn=$('oneclick');btn.disabled=true;ocActive=true;document.body.classList.add('oc-running');ocShown=0;ocRender();$('ocsummary').hidden=true;
  try{ocStep(0,'active');ocWait(5,40);
   let ok=await($('engine').value=='groq'?groqFlow():geminiFlow());
   if(!ok||!cues.length){ocStep(0,'err');ocProg(100,'1/7 ✕ Transcribe fail — Settings/API key check karo','err');
-   ocActive=false;ocRange=null;setTimeout(()=>$('ocpop').hidden=true,3500);btn.disabled=false;return}
+   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running')},3500);btn.disabled=false;return}
   ocStep(0,'done');
   ocStep(1,'active');ocWait(45,65);
   let enh=store.get()?await enhanceFlow():false;
@@ -681,6 +681,6 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
   $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
-  ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},900)}
- catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
+  ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
+ catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
