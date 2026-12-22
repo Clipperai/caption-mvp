@@ -11,17 +11,16 @@ const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('p
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 let objUrl;
 const load=f=>{if(!f)return;
- if(f.type&&!f.type.startsWith('video/')&&!/\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name))return say('Video file select karo — MP4 / MOV / WebM');
+ if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];
- $('final').disabled=$('transcribe').disabled=false;
+ $('final').disabled=$('transcribe').disabled=false;document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;let cs=$('choose').querySelector('span');if(cs)cs.textContent='Change Video';
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
  window.scrollTo({top:0,behavior:'smooth'})};
 const pick=()=>$('vfile').click();
-$('vfile').onchange=e=>{load(e.target.files[0]);e.target.value=''};
-$('drop').onclick=pick;$('choose').onclick=pick;
-$('choose').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick()}};
+let lastPick='';const picked=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let k=f.name+f.size+f.lastModified;if(k==lastPick)return;lastPick=k;load(f);setTimeout(()=>{e.target.value='';lastPick=''},500)};
+$('vfile').addEventListener('change',picked);$('vfile').addEventListener('input',picked);
 ['dragover','drop'].forEach(ev=>addEventListener(ev,e=>e.preventDefault()));
 addEventListener('drop',e=>load(e.dataTransfer.files[0]));
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');

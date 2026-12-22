@@ -120,3 +120,6 @@ main>section:last-child{display:block}
 #gprog.err{border-color:#ef444488}#gprog.err .gprow b{color:#f87171}#gprog.err #gpfill{background:#ef4444}
 
 .sub{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#f59e0b}
+
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label.choose{display:flex}
