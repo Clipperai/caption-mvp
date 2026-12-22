@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],words=[],file,audioBlob;
-const say=m=>{let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
+const say=m=>{if(typeof liveTimer!='undefined'){clearInterval(liveTimer);liveProg=null}let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
 $('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.textContent=m;s2.dataset.k=k}$('skel').style.display=k=='work'?'block':'none';
 let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
 t.className='show '+k;t.innerHTML='<b>'+({ok:'✓',err:'✕',work:'◌',info:'ℹ'}[k])+'</b><span></span><i></i>';t.querySelector('span').textContent=m;
@@ -293,10 +293,23 @@ $('groqkey').onkeydown=e=>{if(e.key==='Enter')$('savegroq').click()};
 $('cleargroq').onclick=()=>{gstore.del();$('groqkey').value='';groqState()};
 let gpTimer,gpT0;
 let epT0;
+let liveProg,liveTimer;
+// Player ke neeche wali status line hamesha live: jo ho raha hai wahi dikhe
+const liveLine=()=>{if(!liveProg)return;let{pre,t0,pct,label,step,cls}=liveProg;
+ let what=/enhance/i.test(label)?'Transcription':pre=='e'?'Final video':'Caption';
+ let state=cls=='done'?what+' is done ✓':cls=='err'?what+' fail ✕':what+' is generating…';
+ let el=t0?' · '+((Date.now()-t0)/1e3).toFixed(0)+'s':'';
+ let m=state+' — '+label+' '+pct+'%'+(step?' · '+step:'')+el;
+ let k=cls=='done'?'ok':cls=='err'?'err':'work';
+ for(let id of['status','status2']){let e=$(id);if(e){e.textContent=m;e.dataset.k=k}}
+ $('skel').style.display=k=='work'?'block':'none'};
 const progBar=(pre,t0,pct,label,step,cls='')=>{let p=$(pre+'prog');if(!p)return;p.hidden=false;p.className=cls;
  pct=Math.max(0,Math.min(100,Math.round(pct)));p.setAttribute('aria-valuenow',pct);
  $(pre+'pfill').style.width=pct+'%';$(pre+'ppct').textContent=pct+'%';
- $(pre+'plabel').textContent=label;$(pre+'pstep').textContent=step+(t0?' · '+((Date.now()-t0)/1e3).toFixed(0)+'s':'')};
+ $(pre+'plabel').textContent=label;$(pre+'pstep').textContent=step+(t0?' · '+((Date.now()-t0)/1e3).toFixed(0)+'s':'');
+ liveProg={pre,t0,pct,label,step,cls};liveLine();
+ clearInterval(liveTimer);
+ if(cls!='done'&&cls!='err')liveTimer=setInterval(liveLine,500)}; // elapsed har 0.5s tick
 const gprog=(pct,label,step,cls='')=>progBar('g',gpT0,pct,label,step,cls);
 const eprog=(pct,label,step,cls='')=>progBar('e',epT0,pct,label,step,cls);
 const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
