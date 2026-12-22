@@ -1,10 +1,10 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],rec,on;
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],rec,on,file;
 const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.textContent=k;b.className='alt';b.onclick=()=>{cap.className=k;style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){vid.src=URL.createObjectURL(f);$('drop').remove();
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').remove();
 $('auto').disabled=$('burn').disabled=false;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
@@ -69,3 +69,16 @@ let line='',y=1280*(1-$('pos').value/100);
 c[2].split(/\s+/).forEach(w=>{x.measureText(line+' '+w).width>620?(x.fillText(line,360,y),y+=58,line=w):line=line?line+' '+w:w});
 x.fillText(line,360,y)}
 $('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationFrame(draw)})()};
+
+$('gem').onclick=async()=>{let body={};
+ if(file){if(file.size>15e6)return say('Gemini: video >15MB, trim/compress first');
+  say('Gemini working…');let b=await file.arrayBuffer(),u=new Uint8Array(b),bin='';
+  for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));
+  body={data:btoa(bin),mime:file.type||'video/mp4'}}
+ else if($('tx').value.trim()){say('Gemini analyzing…');body={text:$('tx').value}}
+ else return say('Upload video or paste transcript first');
+ try{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ let j=await r.json();if(!r.ok)throw Error(j.error||r.status);
+ if(j.cues?.length){cues=j.cues;render()}
+ $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
+ say('Gemini done: '+cues.length+' lines')}catch(e){say('Gemini: '+e.message)}};
