@@ -383,3 +383,6 @@ body.editing .ocmenu{max-width:720px}
 .ocmenu p{margin:0;padding:0 16px 13px;color:#fbbf24;font-size:13px;font-weight:700}
 @media(max-width:560px){.ocmenu li{flex-direction:column;gap:2px}}
 @media(prefers-reduced-motion:reduce){.ocmenu summary span{transition:none}}
+
+#cap span.on{font-size:1.12em}
+.ocmenu #oceta{color:#7dd3fc}

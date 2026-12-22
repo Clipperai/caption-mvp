@@ -44,7 +44,8 @@ const styleAt=t=>{let f=manual.filter(x=>x.kind=='style'&&x.full).at(-1);if(f)re
 const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:cfg.size*720/260,weight:800,
 font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,x:cfg.x,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec(styleAt(c[0])).upper?w.map(x=>x.toUpperCase()):w};
-const activeWord=(c,t,w)=>Math.min(w.length-1,Math.max(0,(t-c[0])/(c[1]-c[0]||1)*w.length|0));
+const cueWordTimes=(c,w)=>{let real=words.filter(x=>x[0]>=c[0]-.05&&x[0]<c[1]);return real.length==w.length?real.map(x=>[Math.max(c[0],x[0]),Math.min(c[1],Math.max(x[1],x[0]+.05))]):w.map((_,i)=>[c[0]+i*(c[1]-c[0])/w.length,c[0]+(i+1)*(c[1]-c[0])/w.length])};
+const activeWord=(c,t,w)=>{let ts=cueWordTimes(c,w),k=ts.findIndex(x=>t>=x[0]&&t<x[1]);return k<0?(t<c[0]?0:w.length-1):k};
 style();
 // Caption drag position: preview me jahan rakho, export (ASS \pos + WebM canvas) me wahi jagah
 cap.tabIndex=0;cap.setAttribute('role','slider');cap.setAttribute('aria-label','Caption position — drag karo, double-tap reset');cap.title='Caption drag karo — position badlo · double-click reset';
@@ -160,7 +161,8 @@ const delClip=()=>{if(!selClip)return say('Pehle timeline clip select karo');
  if(selClip.type=='cue')cues.splice(selClip.i,1);else manual.splice(selClip.i,1);
  selClip=null;render();say('🗑 Clip delete ho gaya')};
 addEventListener('keydown',e=>{if((e.key=='Delete'||e.key=='Backspace')&&selClip&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))delClip()});
-vid.onloadedmetadata=()=>{tl();if(file)say('✅ Ready '+file.name+(vid.duration?' · '+Math.round(vid.duration)+'s':'')+' — ab transcribe dabao')};
+const ocEta=()=>{let e=$('oceta');if(!e)return;let dur=vid.duration;if(!file||!isFinite(dur)||!dur){e.textContent='⏱ Estimated time: video upload ke baad yahan dikhega.';return}let lo=Math.max(20,Math.round(dur*.7+15)),hi=Math.max(lo+15,Math.round(dur*1.4+35));let f=x=>x<60?x+' sec':'~'+(x/60).toFixed(x<180?1:0)+' min';e.textContent='⏱ Estimated time: '+f(lo)+'–'+f(hi)+' lagega ('+Math.round(dur)+'s video · transcribe + enhance + export)'};
+vid.onloadedmetadata=()=>{tl();ocEta();if(file)say('✅ Ready '+file.name+(vid.duration?' · '+Math.round(vid.duration)+'s':'')+' — ab transcribe dabao')};
 vid.onerror=()=>{if(file)say('✅ Loaded '+file.name+' — preview nahi chala, transcribe dabao')};
 const regroup=()=>{let n=cfg.wps||3;
  if(!words.length&&cues.length)cues.forEach(c=>{let w=c[2].split(/\s+/).filter(Boolean),p=(c[1]-c[0])/Math.max(1,w.length);
@@ -258,9 +260,9 @@ const drawCap=(x,c,t)=>{let s=capSpec(styleAt(c[0])),w=capWords(c);if(!w.length)
 let fontOf=z=>`${s.italic?'italic ':''}${s.weight} ${z}px ${s.font}`;
 x.font=fontOf(s.size);try{x.letterSpacing=(s.size*(s.spacing||0))+'px'}catch{}
 x.textAlign='left';x.textBaseline='alphabetic';let k0=activeWord(c,t,w);
-let padX=s.block?s.size*.27:0,padY=s.block?s.size*.07:0,wd=(c[1]-c[0])/Math.max(1,w.length),wp=Math.min(1,Math.max(0,(t-c[0]-k0*wd)/(wd||1))),
+let padX=s.block?s.size*.27:0,padY=s.block?s.size*.07:0,wt=cueWordTimes(c,w)[k0]||[c[0],c[1]],wp=Math.min(1,Math.max(0,(t-wt[0])/((wt[1]-wt[0])||1))),
 gap=x.measureText(' ').width,maxW=720*.88,lines=[[]],widths=[0];
-w.forEach((word,i)=>{x.font=fontOf(s.size*(i==k0?(s.activeScale||1):1));
+w.forEach((word,i)=>{x.font=fontOf(s.size*(i==k0?(s.activeScale||1.12):1));
 let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?gap:0)+ww;
  if(lines[li].length&&widths[li]+add>maxW){lines.push([]);widths.push(0);li++;add=ww}
  lines[li].push([word,i,ww]);widths[li]+=add});
@@ -274,7 +276,7 @@ lines.forEach((line,li)=>{let cx=(720-widths[li])/2+720*(s.x||0)/100,y=base+li*l
    else if(s.fx=='shake')dx=Math.sin(p*25)*s.size*.05*e}
   if(s.block){x.shadowColor='transparent';x.shadowBlur=0;x.fillStyle='rgba(0,0,0,.8)';
    x.beginPath();x.roundRect?x.roundRect(cx+dx,y+dy-s.size-padY,ww,s.size*1.18+padY*2,s.size*.27):x.rect(cx+dx,y+dy-s.size-padY,ww,s.size*1.18+padY*2);x.fill()}
-  x.font=fontOf(s.size*(i==k?(s.activeScale||1)*sc:1));
+  x.font=fontOf(s.size*(i==k?(s.activeScale||1.12)*sc:1));
   x.globalAlpha=(s.alpha&&i!=k?s.alpha:1)*(i==k&&(s.fx=='blur'||s.fx=='blurslide'||s.fx=='fade')?.35+.65*wp:1);
   if(s.st=='neon'){x.shadowColor='#ffd166';x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
   else if(s.glow){x.shadowColor=s.hl;x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
@@ -506,12 +508,12 @@ mv=Math.round(1280*s.pos/100),ml=Math.round(720*.06);
 return `Style: Cap_${st},${font},${fs},${ac(s.col)},${ac(s.col)},${out},${back},${s.weight>=700?-1:0},${s.italic?-1:0},0,0,100,100,${Math.round(fs*(s.spacing||0))},0,${box},${ow},${shadow},2,${ml},${ml},${mv},1`};
 return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n`+used.map(styleLine).join('\n')+`\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`+
 cues.flatMap(c=>{let st=styleAt(c[0]),s=capSpec(st),fs=Math.round(s.size),w=capWords(c).map(x=>x.replace(/[\\{}]/g,''));if(!w.length)return[];
-let d=(c[1]-c[0])/w.length;
+let wt=cueWordTimes(c,w);
 let fxTag={pop:'\\fscx70\\fscy70\\t(0,180,\\fscx120\\fscy120)',bounce:'\\fscy65\\t(0,150,\\fscy118)\\t(150,300,\\fscy100)',
 blur:'\\blur9\\t(0,260,\\blur0)',blurslide:'\\blur9\\fsp24\\t(0,260,\\blur0\\fsp0)',slide:'\\fsp28\\t(0,220,\\fsp0)',
 glow:'\\blur7',shake:'\\frz-4\\t(0,80,\\frz4)\\t(80,170,\\frz0)',fade:'\\fad(220,0)'}[s.fx]||'';
-return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k+1)*d)},Cap_${st},,0,0,0,,{\\pos(${Math.round(360+720*(s.x||0)/100)},${Math.round(1280*(1-s.pos/100))})}`+
-w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}${fxTag}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0\\blur0\\frz0\\fsp${Math.round(fs*(s.spacing||0))}}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
+return w.map((_,k)=>`Dialogue: 0,${at(wt[k][0])},${at(k==w.length-1?c[1]:wt[k][1])},Cap_${st},,0,0,0,,{\\pos(${Math.round(360+720*(s.x||0)/100)},${Math.round(1280*(1-s.pos/100))})}`+
+w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':'\\fscx112\\fscy112'}${s.underline?'\\u1':''}${fxTag}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0\\blur0\\frz0\\fsp${Math.round(fs*(s.spacing||0))}}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('Engine load fail. Dobara try karo.'));document.head.append(s)});
