@@ -229,3 +229,10 @@ details.card small{display:block;color:#9b9bb4;margin-top:8px;line-height:1.45}
 
 /* Export upload ke baad hi */
 body:not(.editing) #bar,body:not(.editing) #exportCard{display:none}
+
+/* One Click hamesha prominent: upload se pehle hero me, baad me player ke neeche */
+.hero .oneclick{width:100%;max-width:520px;margin:16px 0 4px;padding:16px 18px}
+.oneclick:disabled{opacity:.85;filter:saturate(.75);cursor:not-allowed}
+.oneclick.ready{animation:ocpulse 1.6s ease-in-out infinite}
+@keyframes ocpulse{0%,100%{box-shadow:0 10px 28px #e8490f55}50%{box-shadow:0 0 0 5px #facc1566,0 14px 36px #e8490f88}}
+@media(prefers-reduced-motion:reduce){.oneclick.ready{animation:none}}
