@@ -158,3 +158,41 @@ main>section:last-child{display:block}
 .ascore{display:block;font-size:26px;color:#4ade80;margin-top:2px}
 .a-hook{border-left-color:#22c55e}.a-fillers{border-left-color:#f59e0b}
 .a-silences{border-left-color:#38bdf8}.a-tip{border-left-color:#e879f9}
+
+/* Top 10 styles preview — export spec match */
+.xray,.beast,.colorpop,.popsnap,.blockdrop,.lumen,.voltage,.hero{text-transform:uppercase}
+.xray{font-weight:300;letter-spacing:.18em;text-shadow:0 0 .47em var(--hl,#facc15)}
+.beast{font-weight:900;-webkit-text-stroke:.12em #000}.beast span.on{font-size:1.15em}
+.colorpop{font-weight:900}.popsnap span.on{font-size:1.2em}
+.blockdrop span{background:#000c;padding:2px 8px;border-radius:8px}
+.lumen{font-weight:300;letter-spacing:.3em;text-shadow:0 0 .47em var(--hl,#facc15)}
+.halation{font-style:italic;text-shadow:0 0 .47em var(--hl,#facc15)}
+.voltage{font-style:italic;-webkit-text-stroke:.06em #000}
+.hero{font-weight:900;letter-spacing:.05em}.hero span{opacity:.85}.hero span.on{opacity:1}
+.s-xray b{text-transform:uppercase;font-weight:300;letter-spacing:.18em;text-shadow:0 0 12px #facc15}
+.s-beast b{text-transform:uppercase;font-weight:900;-webkit-text-stroke:1px #000}
+.s-colorpop b{text-transform:uppercase;font-weight:900;color:#facc15}
+.s-popsnap b{text-transform:uppercase}.s-blockdrop b{text-transform:uppercase;background:#000;padding:2px 7px;border-radius:6px;display:inline-block}
+.s-blurslide b{filter:blur(.4px);opacity:.85}
+.s-lumen b{text-transform:uppercase;font-weight:300;letter-spacing:.3em;text-shadow:0 0 12px #facc15}
+.s-halation b{font-style:italic;text-shadow:0 0 12px #facc15}
+.s-voltage b{text-transform:uppercase;font-style:italic;-webkit-text-stroke:1px #000}
+.s-hero b{text-transform:uppercase;font-weight:900;letter-spacing:.05em}
+/* Effects — preview animation = export effect */
+#cap span{display:inline-block}
+#cap[data-fx=pop] span.on{animation:capPop .3s ease-out}
+#cap[data-fx=bounce] span.on{animation:capBounce .42s ease-out}
+#cap[data-fx=blur] span.on{animation:capBlur .38s ease-out}
+#cap[data-fx=blurslide] span.on{animation:capBlurSlide .38s ease-out}
+#cap[data-fx=slide] span.on{animation:capSlide .32s ease-out}
+#cap[data-fx=shake] span.on{animation:capShake .3s ease-out}
+#cap[data-fx=fade] span.on{animation:capFade .35s ease-out}
+#cap[data-fx=glow] span.on{text-shadow:0 0 .5em var(--hl,#facc15)}
+@keyframes capPop{0%{transform:scale(.65)}60%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes capBounce{0%{transform:translateY(.35em) scaleY(.7)}55%{transform:translateY(-.22em)}100%{transform:none}}
+@keyframes capBlur{0%{filter:blur(9px);opacity:.3}100%{filter:blur(0);opacity:1}}
+@keyframes capBlurSlide{0%{filter:blur(9px);opacity:.3;transform:translateX(.6em)}100%{filter:blur(0);opacity:1;transform:none}}
+@keyframes capSlide{0%{transform:translateX(.6em);opacity:.4}100%{transform:none;opacity:1}}
+@keyframes capShake{0%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}100%{transform:none}}
+@keyframes capFade{0%{opacity:.15}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#cap span.on{animation:none!important}}

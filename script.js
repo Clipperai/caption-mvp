@@ -4,21 +4,27 @@ $('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.
 let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
 t.className='show '+k;t.innerHTML='<b>'+({ok:'✓',err:'✕',work:'◌',info:'ℹ'}[k])+'</b><span></span><i></i>';t.querySelector('span').textContent=m;
 clearTimeout(t._h);if(k!='work')t._h=setTimeout(()=>t.className=k,4200)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-['bold','karaoke','minimal','boxed','neon','kinetic','mega','turbo','glow','editorial','phantom','chroma','filament'].forEach(k=>{let b=document.createElement('button');
-b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'||k=='kinetic'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
+['bold','karaoke','minimal','boxed','neon','kinetic','mega','turbo','glow','editorial','phantom','chroma','filament','xray','beast','colorpop','popsnap','blockdrop','blurslide','lumen','halation','voltage','hero'].forEach(k=>{let b=document.createElement('button');
+b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'||k=='kinetic'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+({colorpop:'color pop',popsnap:'pop snap',blockdrop:'block drop',blurslide:'blur slide',xray:'x-ray'}[k]||k)+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
-const style=()=>{let z=+$('size').value;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${$('pos').value}%;color:${$('col').value};--hl:${$('hl').value}`};
+const style=()=>{let z=+$('size').value;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${$('pos').value}%;color:${$('col').value};--hl:${$('hl').value}`;cap.dataset.fx=capSpec().fx||'none'};
 // Ek hi spec preview + ASS (MP4) + canvas (WebM): style, size, colors, highlight sab same
-const CAPSTYLES={bold:{upper:1},karaoke:{},minimal:{weight:600},boxed:{},neon:{},
-kinetic:{upper:1,activeScale:1.18},mega:{upper:1,weight:900,stroke:.1},turbo:{upper:1,italic:1},
-glow:{glow:1},editorial:{font:'Georgia,serif',underline:1},phantom:{alpha:.45},
-chroma:{chroma:1},filament:{upper:1,weight:300,spacing:.12}};
+const CAPSTYLES={bold:{upper:1,fx:'pop'},karaoke:{fx:'glow'},minimal:{weight:600,fx:'fade'},boxed:{block:1,fx:'slide'},neon:{fx:'glow'},
+kinetic:{upper:1,activeScale:1.18,fx:'pop'},mega:{upper:1,weight:900,stroke:.1,fx:'bounce'},turbo:{upper:1,italic:1,fx:'slide'},
+glow:{glow:1,fx:'glow'},editorial:{font:'Georgia,serif',underline:1,fx:'fade'},phantom:{alpha:.45,fx:'blur'},
+chroma:{chroma:1,fx:'shake'},filament:{upper:1,weight:300,spacing:.12,fx:'fade'},
+// Top 10 (50+ research se): X-Ray, Beast, Color Pop, Pop Snap, Block Drop, Blur Slide, Lumen, Halation, Voltage, Hero
+xray:{upper:1,weight:300,spacing:.18,glow:1,fx:'blur'},beast:{upper:1,weight:900,stroke:.12,activeScale:1.15,fx:'pop'},
+colorpop:{upper:1,weight:900,fx:'pop'},popsnap:{upper:1,activeScale:1.2,fx:'bounce'},
+blockdrop:{upper:1,block:1,fx:'bounce'},blurslide:{fx:'blurslide'},
+lumen:{upper:1,weight:300,spacing:.3,glow:1,fx:'fade'},halation:{italic:1,glow:1,fx:'glow'},
+voltage:{upper:1,italic:1,stroke:.06,fx:'shake'},hero:{upper:1,weight:900,spacing:.05,alpha:.85,fx:'pop'}};
 const capSpec=()=>{let st=cap.className||'bold';return{st,size:+$('size').value*720/260,weight:800,
-font:'system-ui',col:$('col').value,hl:$('hl').value,pos:+$('pos').value,...CAPSTYLES[st]}};
+font:'system-ui',col:$('col').value,hl:$('hl').value,pos:+$('pos').value,...CAPSTYLES[st],fx:($('fx')&&$('fx').value!='auto')?$('fx').value:(CAPSTYLES[st]||{}).fx}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec().upper?w.map(x=>x.toUpperCase()):w};
 const activeWord=(c,t,w)=>Math.min(w.length-1,Math.max(0,(t-c[0])/(c[1]-c[0]||1)*w.length|0));
-['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-let objUrl;
+['size','pos','col','hl'].forEach(i=>$(i).oninput=style);if($('fx'))$('fx').onchange=()=>{lastCap='';style()};style();
+let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];
@@ -59,8 +65,9 @@ vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1])
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
 [...document.querySelectorAll('#tl i')].forEach((e,j)=>e.classList.toggle('on',j==i));
 if(vid.duration)$('play').style.left=t/vid.duration*100+'%';
-if(i<0)return cap.innerHTML='';let c=cues[i],w=c[2].split(/\s+/),
-k=activeWord(c,t,w);
+if(i<0){lastCap='';return cap.innerHTML=''}let c=cues[i],w=c[2].split(/\s+/),
+k=activeWord(c,t,w),key=i+':'+k+':'+cap.className+':'+cap.dataset.fx+':'+c[2];
+if(key==lastCap)return;lastCap=key;
 cap.innerHTML=w.map((s,j)=>`<span${j==k?` class=on style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
 $('make').onclick=()=>{let w=$('tx').value.trim().split(/\s+/).filter(Boolean);
 if(!w.length)return say('Paste transcript first');
@@ -79,7 +86,7 @@ const drawCap=(x,c,t)=>{let s=capSpec(),w=capWords(c);if(!w.length)return;x.save
 let fontOf=z=>`${s.italic?'italic ':''}${s.weight} ${z}px ${s.font}`;
 x.font=fontOf(s.size);try{x.letterSpacing=(s.size*(s.spacing||0))+'px'}catch{}
 x.textAlign='left';x.textBaseline='alphabetic';let k0=activeWord(c,t,w);
-let padX=s.st=='boxed'?s.size*.27:0,padY=s.st=='boxed'?s.size*.07:0,
+let padX=s.block?s.size*.27:0,padY=s.block?s.size*.07:0,wd=(c[1]-c[0])/Math.max(1,w.length),wp=Math.min(1,Math.max(0,(t-c[0]-k0*wd)/(wd||1))),
 gap=x.measureText(' ').width,maxW=720*.88,lines=[[]],widths=[0];
 w.forEach((word,i)=>{x.font=fontOf(s.size*(i==k0?(s.activeScale||1):1));
 let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?gap:0)+ww;
@@ -88,17 +95,23 @@ let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?
 let lh=s.size*1.25,base=1280*(1-s.pos/100)-(lines.length-1)*lh-s.size*.22,k=k0;
 lines.forEach((line,li)=>{let cx=(720-widths[li])/2,y=base+li*lh;
  line.forEach(([word,i,ww])=>{
-  if(s.st=='boxed'){x.shadowColor='transparent';x.shadowBlur=0;x.fillStyle='rgba(0,0,0,.8)';
-   x.beginPath();x.roundRect?x.roundRect(cx,y-s.size-padY,ww,s.size*1.18+padY*2,s.size*.27):x.rect(cx,y-s.size-padY,ww,s.size*1.18+padY*2);x.fill()}
-  x.font=fontOf(s.size*(i==k?(s.activeScale||1):1));
-  x.globalAlpha=s.alpha&&i!=k?s.alpha:1;
+  let dx=0,dy=0,sc=1; // effect sirf active word par, preview jaisa
+  if(i==k){let p=wp,e=1-p;
+   if(s.fx=='pop')sc=1+.35*e*e;else if(s.fx=='bounce')dy=-Math.sin(p*Math.PI)*s.size*.22;
+   else if(s.fx=='slide')dx=e*s.size*.6;else if(s.fx=='blurslide')dx=e*s.size*.6;
+   else if(s.fx=='shake')dx=Math.sin(p*25)*s.size*.05*e}
+  if(s.block){x.shadowColor='transparent';x.shadowBlur=0;x.fillStyle='rgba(0,0,0,.8)';
+   x.beginPath();x.roundRect?x.roundRect(cx+dx,y+dy-s.size-padY,ww,s.size*1.18+padY*2,s.size*.27):x.rect(cx+dx,y+dy-s.size-padY,ww,s.size*1.18+padY*2);x.fill()}
+  x.font=fontOf(s.size*(i==k?(s.activeScale||1)*sc:1));
+  x.globalAlpha=(s.alpha&&i!=k?s.alpha:1)*(i==k&&(s.fx=='blur'||s.fx=='blurslide'||s.fx=='fade')?.35+.65*wp:1);
   if(s.st=='neon'){x.shadowColor='#ffd166';x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
   else if(s.glow){x.shadowColor=s.hl;x.shadowBlur=s.size*.47;x.shadowOffsetX=0;x.shadowOffsetY=0}
   else if(s.chroma){x.shadowColor=s.hl;x.shadowBlur=0;x.shadowOffsetX=s.size*.09;x.shadowOffsetY=s.size*.09}
   else{x.shadowColor='#000';x.shadowBlur=s.size*.33;x.shadowOffsetX=0;x.shadowOffsetY=s.size*.07}
-  if(s.stroke){x.strokeStyle='#000';x.lineWidth=s.size*s.stroke;x.lineJoin='round';x.strokeText(word,cx+padX,y)}
-  x.fillStyle=i==k?s.hl:s.col;x.fillText(word,cx+padX,y);
-  if(s.underline&&i==k){x.shadowColor='transparent';x.fillStyle=s.hl;x.fillRect(cx+padX,y+s.size*.14,ww-padX*2,s.size*.06)}
+  if(i==k&&(s.fx=='blur'||s.fx=='blurslide')){x.shadowColor=s.hl;x.shadowBlur=s.size*.6*(1-wp)}
+  if(s.stroke){x.strokeStyle='#000';x.lineWidth=s.size*s.stroke;x.lineJoin='round';x.strokeText(word,cx+padX+dx,y+dy)}
+  x.fillStyle=i==k?s.hl:s.col;x.fillText(word,cx+padX+dx,y+dy);
+  if(s.underline&&i==k){x.shadowColor='transparent';x.fillStyle=s.hl;x.fillRect(cx+padX+dx,y+dy+s.size*.14,ww-padX*2,s.size*.06)}
   cx+=ww+gap})});x.restore()};
 const burnWebM=()=>new Promise(async(res,rej)=>{try{
 let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
@@ -201,17 +214,20 @@ $('q').oninput=e=>document.querySelectorAll('.cue').forEach(d=>d.style.display=d
 // --- Whisper + ASS + FFmpeg pipeline (browser-side, lazy CDN loads) ---
 const at=t=>{t=Math.max(0,t);let h=t/3600|0,m=t/60%60|0,s=t%60;return `${h}:${String(m).padStart(2,'0')}:${s.toFixed(2).padStart(5,'0')}`},
 ac=h=>'&H00'+h.slice(5,7)+h.slice(3,5)+h.slice(1,3); // #rrggbb -> ASS &HAABBGGRR
-function makeASS(){let s=capSpec(),fs=Math.round(s.size),box=s.st=='boxed'?3:1,
-out=s.st=='neon'?'&H0066D1FF':s.glow?ac(s.hl):s.st=='boxed'?'&H33000000':'&H00000000',
-ow=s.st=='neon'||s.glow?Math.max(3,Math.round(fs*.14)):s.st=='boxed'?Math.max(4,Math.round(fs*.18)):s.stroke?Math.max(3,Math.round(fs*.09)):Math.max(2,Math.round(fs*.06)),
-shadow=s.st=='neon'||s.glow||s.st=='boxed'?0:s.chroma?Math.max(2,Math.round(fs*.09)):Math.max(1,Math.round(fs*.05)),
+function makeASS(){let s=capSpec(),fs=Math.round(s.size),box=s.block?3:1,
+out=s.st=='neon'?'&H0066D1FF':s.glow?ac(s.hl):s.block?'&H33000000':'&H00000000',
+ow=s.st=='neon'||s.glow?Math.max(3,Math.round(fs*.14)):s.block?Math.max(4,Math.round(fs*.18)):s.stroke?Math.max(3,Math.round(fs*.09)):Math.max(2,Math.round(fs*.06)),
+shadow=s.st=='neon'||s.glow||s.block?0:s.chroma?Math.max(2,Math.round(fs*.09)):Math.max(1,Math.round(fs*.05)),
 back=s.chroma?ac(s.hl):'&H33000000',font=s.font.startsWith('Georgia')?'Georgia':'Arial',
 mv=Math.round(1280*s.pos/100),ml=Math.round(720*.06);
 return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Cap,${font},${fs},${ac(s.col)},${ac(s.col)},${out},${back},${s.weight>=700?-1:0},${s.italic?-1:0},0,0,100,100,${Math.round(fs*(s.spacing||0))},0,${box},${ow},${shadow},2,${ml},${ml},${mv},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`+
 cues.flatMap(c=>{let w=capWords(c).map(x=>x.replace(/[\\{}]/g,''));if(!w.length)return[];
 let d=(c[1]-c[0])/w.length;
+let fxTag={pop:'\\fscx70\\fscy70\\t(0,180,\\fscx120\\fscy120)',bounce:'\\fscy65\\t(0,150,\\fscy118)\\t(150,300,\\fscy100)',
+blur:'\\blur9\\t(0,260,\\blur0)',blurslide:'\\blur9\\fsp24\\t(0,260,\\blur0\\fsp0)',slide:'\\fsp28\\t(0,220,\\fsp0)',
+glow:'\\blur7',shake:'\\frz-4\\t(0,80,\\frz4)\\t(80,170,\\frz0)',fade:'\\fad(220,0)'}[s.fx]||'';
 return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k+1)*d)},Cap,,0,0,0,,`+
-w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
+w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}${fxTag}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0\\blur0\\frz0\\fsp${Math.round(fs*(s.spacing||0))}}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
