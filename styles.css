@@ -126,3 +126,6 @@ main>section:last-child{display:block}
 #vfile{margin-left:auto;max-width:240px;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 #vfile::file-selector-button{background:linear-gradient(135deg,#e8490f,#c2410c);color:#fff;border:0;border-radius:12px;padding:13px 20px;font:inherit;font-weight:800;cursor:pointer;margin-right:10px}
 @media(max-width:820px){#vfile{margin:0;max-width:100%}}
+
+/* Caption size stage ke proportion me — preview aur export same dikhe */
+#stage{container-type:inline-size}
