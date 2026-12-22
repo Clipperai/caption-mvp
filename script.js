@@ -83,7 +83,7 @@ $('gem').onclick=async()=>{let body={};
   catch{body={data:await b64(file),mime:file.type||'video/mp4'}}}
  else if($('tx').value.trim()){say('Gemini analyzing…');body={text:$('tx').value}}
  else return say('Upload video or paste transcript first');
- try{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ try{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...body,apiKey:store.get()||undefined})});
  let j=await r.json();if(!r.ok)throw Error(j.error||r.status);
  if(j.cues?.length){cues=j.cues;render()}
  $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
@@ -159,3 +159,16 @@ try{say('Whisper loading model (~40MB first time)…');
  render();say('Whisper done: '+cues.length+' lines (tiny model — check names)')}
 catch(e){say('Whisper failed: '+e.message+' — use Gemini')}
 $('whisper').disabled=false};
+
+// Settings: user Gemini key, localStorage only (like CareerMatch)
+const store={get(){try{return localStorage.getItem('cap_gemini_key')}catch{return null}},
+ set(v){try{localStorage.setItem('cap_gemini_key',v);return true}catch{return false}},
+ del(){try{localStorage.removeItem('cap_gemini_key')}catch{}}};
+const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — add your Gemini key, or use Whisper (no key).';
+$('gear').onclick=()=>{$('settings').hidden=!$('settings').hidden;keyState()};
+$('savekey').onclick=()=>{const k=$('apikey').value.trim();
+ if(!k)return $('keystate').textContent='Paste a key first.';
+ if(!store.set(k))return $('keystate').textContent='Browser blocked storage — key not saved.';
+ $('apikey').value='';keyState()};
+$('apikey').onkeydown=e=>{if(e.key==='Enter')$('savekey').click()};
+$('clearkey').onclick=()=>{store.del();$('apikey').value='';keyState()};

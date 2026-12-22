@@ -1,9 +1,9 @@
-// Ponytail: one function, native fetch, key only from env.
+// Ponytail: one function, native fetch. User key per-request (never stored/logged); env fallback.
 exports.handler=async e=>{
  if(e.httpMethod!=='POST')return{statusCode:405,body:'POST only'};
- const key=process.env.GEMINI_API_KEY;
- if(!key)return{statusCode:500,body:JSON.stringify({error:'Set GEMINI_API_KEY in Netlify env vars'})};
- let{data,mime,text}=JSON.parse(e.body||'{}');
+ let{data,mime,text,apiKey}=JSON.parse(e.body||'{}');
+ const key=String(apiKey||'').trim().slice(0,200)||process.env.GEMINI_API_KEY;
+ if(!key)return{statusCode:400,body:JSON.stringify({error:'Add your Gemini API key in Settings'})};
  if(!data&&!text)return{statusCode:400,body:JSON.stringify({error:'Send video or transcript'})};
  const prompt=`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Transcribe speech with accurate timings (Hinglish as spoken), short caption lines max 5 words.${text?' Transcript: '+text:''}`;
