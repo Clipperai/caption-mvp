@@ -101,7 +101,8 @@ const audioOnly=async()=>{if(audioBlob)return audioBlob;
   if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
  catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
 const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi hota — user key se direct
- const prompt=`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
+ const prompt=body.analyze?`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
+Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`:`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Transcribe speech with accurate timings (Hinglish as spoken), short caption lines max 5 words.${body.text?' Transcript: '+body.text:''}`;
  const parts=[{text:prompt}];if(body.data)parts.push({inline_data:{mime_type:body.mime||'audio/wav',data:body.data}});
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
@@ -111,6 +112,13 @@ Transcribe speech with accurate timings (Hinglish as spoken), short caption line
  if(!r.ok)throw Error(j.error?.message||('Gemini '+r.status));
  let t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
  return JSON.parse(t.replace(/^```json\s*|\s*```$/g,''))};
+const geminiAnalyze=async text=>{ // Pipeline: Groq timings rakho, Gemini sirf analyze kare
+ let key=store.get();
+ if(key)return geminiDirect(key,{text,analyze:true});
+ let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
+ let j=await r.json().catch(()=>null);
+ if(!r.ok||!j||j.error)throw Error('Gemini key Settings me add karo analyze ke liye');
+ return j};
 $('gem').onclick=async()=>{let body={};
  if(file){say('Gemini working…');
   try{let a=await audioOnly();body={data:await b64(a),mime:a.type||'audio/wav'};say('Gemini transcribing audio…')}
@@ -249,6 +257,10 @@ $('groq').onclick=async()=>{if(!file)return say('Upload video first');
   else if(j.segments?.length)cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);
   else if(j.text){$('tx').value=j.text;$('make').click()}
   if(!cues.length)throw Error('Groq returned no captions');
-  render();say('Groq Whisper done: '+cues.length+' lines')}
+  render();say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
+  try{let j=await geminiAnalyze(cues.map(c=>c[2]).join(' '));
+   if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
+   say('Groq + Gemini done: '+cues.length+' lines + analysis')}
+  catch(e){say('Groq done: '+cues.length+' lines. Analyze skip: '+e.message)}}
  catch(e){say('Groq Whisper: '+e.message)}
  $('groq').disabled=false};
