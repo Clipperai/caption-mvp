@@ -1,4 +1,6 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');
+const $=id=>document.getElementById(id),cap=$('cap');let art=null,vid=$('vid');
+// ArtPlayer (MIT) premium player — same native video element flow: captions/timeline/export vid par hi chalte hain
+try{if(window.Artplayer){art=new Artplayer({container:'#art',url:'',theme:'#ff8a00',lang:'en',volume:1,muted:false,autoplay:false,pip:true,screenshot:true,setting:true,playbackRate:true,aspectRatio:true,fullscreen:false,fullscreenWeb:false,miniProgressBar:true,mutex:true,backdrop:true,playsinline:true,airplay:true,hotkey:false,fastForward:true,autoOrientation:true});vid.remove();vid=art.video;vid.id='vid';$('player').classList.add('art-on')}}catch(e){art=null}
 // Caption/effect defaults — alag sections nahi, sab timeline toolbar se add hota hai
 const cfg={size:30,pos:14,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
 try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v})}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1,aiBeats=null;
@@ -51,7 +53,7 @@ const load=f=>{if(!f)return;
  $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
- try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
+ try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);if(art&&art.switchUrl)art.switchUrl(objUrl).then(()=>vid.pause()).catch(()=>{vid.src=objUrl;vid.load()});else{vid.src=objUrl;vid.load()}}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
  window.scrollTo({top:0,behavior:'smooth'})};
 const pick=()=>$('vfile').click();
 let lastPick='';const picked=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let k=f.name+f.size+f.lastModified;if(k==lastPick)return;lastPick=k;load(f);setTimeout(()=>{e.target.value='';lastPick=''},500)};
@@ -435,10 +437,10 @@ $('pspeed').onchange=e=>{vid.playbackRate=+e.target.value;try{localStorage.setIt
 $('ploop').onclick=e=>{vid.loop=!vid.loop;e.currentTarget.classList.toggle('on',vid.loop);e.currentTarget.setAttribute('aria-pressed',vid.loop);pFlash('🔁')};
 $('pguides').onclick=e=>{let g=$('guides');g.hidden=!g.hidden;e.currentTarget.classList.toggle('on',!g.hidden);e.currentTarget.setAttribute('aria-pressed',!g.hidden)};
 $('fs').onclick=e=>{e.stopPropagation();document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen().catch(()=>{})};
-vid.addEventListener('click',()=>{pToggle()});
-vid.addEventListener('dblclick',e=>{let r=vid.getBoundingClientRect(),fwd=e.clientX>r.left+r.width/2;pSeekTo(vid.currentTime+(fwd?5:-5));pFlash(fwd?'5↻':'↺5')});
+if(!art){vid.addEventListener('click',()=>{pToggle()});
+vid.addEventListener('dblclick',e=>{let r=vid.getBoundingClientRect(),fwd=e.clientX>r.left+r.width/2;pSeekTo(vid.currentTime+(fwd?5:-5));pFlash(fwd?'5↻':'↺5')})}
 ['play','pause','ended','loadedmetadata','durationchange','seeked','volumechange','ratechange','progress'].forEach(ev=>vid.addEventListener(ev,pSync));
-vid.addEventListener('play',()=>pFlash('▶'));vid.addEventListener('pause',()=>{if(file)pFlash('⏸')});
+if(!art){vid.addEventListener('play',()=>pFlash('▶'));vid.addEventListener('pause',()=>{if(file)pFlash('⏸')})}
 vid.addEventListener('timeupdate',pSync);
 vid.addEventListener('volumechange',()=>{try{localStorage.setItem('cap_vol',vid.volume)}catch{}});
 vid.addEventListener('ratechange',()=>{try{localStorage.setItem('cap_speed',vid.playbackRate)}catch{}});

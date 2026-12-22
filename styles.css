@@ -347,14 +347,16 @@ input,select,textarea{font-size:16px}
 @media(max-width:820px){#pvol{width:56px}.phint{display:none}.pcontrols button{min-width:38px;padding:6px 5px}}
 @media(prefers-reduced-motion:reduce){#pflash.show{animation:none}}
 
-/* Media Chrome player (MIT, muxinc/media-chrome) — editor row below stays custom */
-#mchrome{position:absolute;inset:0;width:100%;height:100%;display:block;--media-primary-color:#fff;--media-secondary-color:transparent;--media-control-background:transparent;--media-control-hover-background:#ffffff26;--media-range-bar-color:#ff8a00;--media-range-track-background:#ffffff38;--media-range-thumb-background:#fff;--media-time-range-buffered-color:#ffffff59;--media-font-family:system-ui;--media-font-size:13px;--media-button-icon-width:22px;--media-button-icon-height:22px}
-#mchrome video{width:100%;height:100%}
-#mchrome media-control-bar{background:linear-gradient(transparent,#000d);padding:14px 6px 4px;align-items:center}
-#mchrome media-time-range{flex:1;min-width:60px;--media-range-track-height:5px;--media-range-thumb-width:14px;--media-range-thumb-height:14px}
-#mchrome media-volume-range{width:62px}
-#mchrome media-play-button,#mchrome media-seek-backward-button,#mchrome media-seek-forward-button,#mchrome media-mute-button,#mchrome media-playback-rate-button,#mchrome media-pip-button{min-height:44px;padding:0 5px}
-#cap{z-index:2}#drop{z-index:4}
-/* CDN fail fallback: legacy controls dikhenge; Media Chrome load = duplicate hide */
-#player:has(media-controller:defined) .legacy{display:none!important}
-@media(max-width:820px){#mchrome media-volume-range,#mchrome media-pip-button{display:none}#mchrome media-time-display{font-size:11px}}
+/* ArtPlayer premium player (MIT, zhw2590582/ArtPlayer) — editor row below stays custom */
+#art{position:absolute;inset:0}
+#art .art-video-player{width:100%!important;height:100%!important;background:#000;font-family:system-ui}
+#art .art-bottom{background:linear-gradient(transparent,#000d);padding-top:22px}
+#art .art-progress .art-progress-played{background:linear-gradient(90deg,#ffb020,#ff8a00,#e8490f)}
+#art .art-progress .art-progress-indicator{background:#fff;border:2px solid #ff8a00;box-shadow:0 2px 10px #000a}
+#art .art-control:hover{color:#ffb020}
+#art .art-settings,#art .art-selector-list{background:#10101cf2;border:1px solid #33334d;border-radius:12px;backdrop-filter:blur(8px)}
+#art .art-notice{border-radius:10px}
+#art .art-contextmenu{display:none!important}
+#cap{z-index:5}#guides{z-index:4}#drop{z-index:6}#pflash{z-index:6}
+/* CDN fail fallback: legacy controls dikhenge; ArtPlayer load = duplicate hide */
+#player.art-on .legacy{display:none!important}
