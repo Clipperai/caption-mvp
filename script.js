@@ -552,6 +552,7 @@ const ocProg=(pct,label,cls='')=>{let p=$('ocpop');p.hidden=false;p.className='s
  clearInterval(ocTimer)};
 const ocWait=(from,to,label)=>{ocProg(from,label);let p=from;
  ocTimer=setInterval(()=>{p=Math.min(to,p+1);$('ocfill').style.width=p+'%';$('ocpct').textContent=p+'%'},800)};
+$('occlose').onclick=$('ocok').onclick=()=>$('ocsummary').hidden=true;
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
  let btn=$('oneclick');btn.disabled=true;
  try{ocWait(5,45,'1/5 Transcribe ho raha hai…');
@@ -574,6 +575,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   let fok=await $('final').onclick();
   ocProg(100,fok?'5/5 ✓ Done — Final video auto download ho gaya':'5/5 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  setTimeout(()=>$('ocpop').hidden=true,4000)}
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX',fok?'✓ Final video auto download ho gaya':'✕ Final download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
+  setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},600)}
  catch(e){ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
  btn.disabled=false};
