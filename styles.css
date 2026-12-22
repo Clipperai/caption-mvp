@@ -389,3 +389,21 @@ body.editing .ocmenu{max-width:720px}
 
 #cap span.on{font-size:1.12em}
 .ocmenu #oceta{color:#7dd3fc}
+
+/* Video AI Agent chatbot */
+#agentbtn{position:fixed;right:14px;bottom:84px;z-index:60;border:0;border-radius:999px;padding:13px 18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#e8490f 55%,#db2777);box-shadow:0 10px 28px #000a;cursor:pointer}
+#agent{position:fixed;right:14px;bottom:140px;z-index:60;width:min(92vw,380px);max-height:min(70vh,560px);display:flex;flex-direction:column;background:#10101cf5;border:1px solid #33334d;border-radius:18px;box-shadow:0 18px 44px #000c;overflow:hidden}
+#agent[hidden]{display:none}
+.aghead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #33334d;color:#fff}
+.aghead button{border:0;border-radius:50%;width:30px;height:30px;background:#ffffff14;color:#fff;cursor:pointer}
+#agentmsgs{overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.agmsg{margin:0;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.45;max-width:88%}
+.agmsg.bot{background:#1c1c30;color:#e5e7eb;align-self:flex-start;border-bottom-left-radius:4px}
+.agmsg.me{background:linear-gradient(135deg,#f59e0b,#db2777);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.agchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+.agchips button{border:1px solid #33334d;background:#ffffff0d;color:#e5e7eb;border-radius:999px;padding:7px 10px;font-size:12px;cursor:pointer;min-height:36px}
+#agentform{display:flex;gap:8px;padding:10px;border-top:1px solid #33334d}
+#agentin{flex:1;min-width:0;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid #33334d;background:#0b0b14;color:#fff}
+#agentform button{border:0;border-radius:12px;padding:0 16px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#db2777);cursor:pointer}
+#agentform button:disabled{opacity:.5}
+@media(max-width:560px){#agentbtn{bottom:76px}#agent{bottom:132px;right:8px}}

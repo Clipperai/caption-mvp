@@ -864,3 +864,87 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
  catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
+
+
+// --- Video AI Agent chatbot: prompt bolo, agent template/effect/SFX/words/position khud apply kare.
+// Gemini key (Settings, localStorage) ho to Gemini plan banata hai; bina key / fail par local Hinglish parser.
+const AG_COLORS={yellow:'#facc15',peela:'#facc15',white:'#ffffff',safed:'#ffffff',red:'#ef4444',laal:'#ef4444',green:'#22c55e',hara:'#22c55e',blue:'#38bdf8',neela:'#38bdf8',pink:'#ec4899',orange:'#fb923c',purple:'#a855f7',black:'#111111',kala:'#111111'};
+const agHex=v=>typeof v=='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:(AG_COLORS[String(v||'').toLowerCase()]||null);
+const applyAgentPlan=p=>{let done=[];if(!p||typeof p!='object')return done;
+ if(CAPSTYLES[p.template]){manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:p.template,full:1});
+  cap.dataset.base=p.template;cap.className=p.template;lastCap='';let sel=$('tlstyle');if(sel)sel.value=p.template;done.push('🎨 Template: '+p.template+' (full timeline)')}
+ if(['crash','punch','auto'].includes(p.effect)){cfg.zoom=p.effect;manual=manual.filter(m=>m.kind!='effect');
+  manual.push({t:0,kind:'effect',val:p.effect,full:1});done.push('✦ Effect: '+p.effect+' zoom')}
+ if(['fade','flash','slide'].includes(p.effect)){cfg.trans=p.effect;manual=manual.filter(m=>m.kind!='effect');
+  manual.push({t:0,kind:'effect',val:p.effect,full:1});done.push('🎬 Transition: '+p.effect)}
+ if(['pop','whoosh','click','ding','none'].includes(p.sfx)){cfg.sfx=p.sfx;done.push('♪ SFX: '+p.sfx)}
+ ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
+ if(['pop','bounce','blur','blurslide','slide','glow','shake','fade','auto','none'].includes(p.fx)){cfg.fx=p.fx;done.push('💬 Caption effect: '+p.fx)}
+ let col=agHex(p.color);if(col){cfg.col=col;done.push('🎨 Caption color: '+col)}
+ let hl=agHex(p.highlight);if(hl){cfg.hl=hl;done.push('🖍 Highlight: '+hl)}
+ let pos={top:78,upar:78,upper:78,center:42,beech:42,middle:42,bottom:14,neeche:14,lower:14}[String(p.position||'').toLowerCase()];
+ if(pos==null&&isFinite(+p.position)&&p.position!=null&&p.position!=='')pos=Math.max(2,Math.min(85,+p.position));
+ if(pos!=null){cfg.pos=pos;done.push('↕ Position: '+(pos>60?'upar':pos>25?'center':'neeche'))}
+ let x={left:-22,right:22,center:0}[String(p.align||'').toLowerCase()];
+ if(x!=null){cfg.x=x;done.push('↔ Align: '+p.align)}
+ let sz={small:22,chhota:22,medium:30,normal:30,big:38,bada:38,large:38}[String(p.size||'').toLowerCase()];
+ if(sz==null&&isFinite(+p.size)&&p.size!=null&&p.size!=='')sz=Math.max(16,Math.min(48,+p.size));
+ if(sz!=null){cfg.size=sz;done.push('🔠 Size: '+sz)}
+ if(pos!=null||x!=null)capPosSave();
+ let w=+p.words;
+ if(w>=1&&w<=8){cfg.wps=w;let el=$('tlwps');if(el)el.value=String(w);done.push('🔤 Words on screen: '+w);
+  if(words.length||cues.length)regroup()}
+ style();render();if(vid.paused&&file)vfxFrame();
+ return done};
+const agLocalParse=q=>{let s=' '+q.toLowerCase()+' ',p={};
+ let alias={hormozi:'beast','bold yellow':'bold',yellow:'bold',peela:'bold','pop snap':'popsnap','color pop':'colorpop','block drop':'blockdrop','blur slide':'blurslide'};
+ for(let k in alias)if(s.includes(k)){p.template=alias[k];break}
+ if(!p.template)for(let k in CAPSTYLES)if(s.includes(k)){p.template=k;break}
+ if(/crash/.test(s))p.effect='crash';else if(/punch/.test(s))p.effect='punch';
+ else if(/fade/.test(s))p.effect='fade';else if(/flash/.test(s))p.effect='flash';
+ else if(/slide/.test(s))p.effect='slide';else if(/zoom/.test(s))p.effect='auto';
+ for(let k of['whoosh','ding','click','pop'])if(s.includes(k)&&!(k=='click'&&/one ?click/.test(s))){p.sfx=k;break}
+ if(/sound (band|off|nahi)|no sfx|sfx (band|off)/.test(s))p.sfx='none';
+ let m=s.match(/(\d)\s*(words?|shabd)/)||s.match(/words?\s*(\d)/);
+ if(m)p.words=+m[1];else if(/ek word|one word|1 word/.test(s))p.words=1;
+ if(/upar|top|upper/.test(s))p.position='top';else if(/neeche|bottom|lower/.test(s))p.position='bottom';
+ else if(/center|beech|middle/.test(s))p.position='center';
+ if(/left|baayein|bayein/.test(s))p.align='left';else if(/right|daayein|dayein/.test(s))p.align='right';
+ if(/bada|big|large|bade/.test(s))p.size='big';else if(/chhota|chota|small/.test(s))p.size='small';
+ for(let k in AG_COLORS)if(new RegExp('\\b'+k+'\\b').test(s)){if(/highlight/.test(s))p.highlight=k;else if(k=='yellow'||k=='peela')p.highlight=k;else p.color=k;break}
+ if(/one ?click|auto edit|ai edit|sab auto/.test(s))p.action='oneclick';
+ else if(/transcribe|caption banao|captions banao/.test(s))p.action='transcribe';
+ else if(/enhance|clean karo|theek karo/.test(s))p.action='enhance';
+ else if(/\.srt|srt/.test(s))p.action='srt';
+ else if(/download|export|final video/.test(s))p.action='export';
+ return p};
+const agRunAction=a=>{
+ if(a=='oneclick'){if(!file)return '⚠ Pehle video upload karo, phir One Click chalega.';$('oneclick').click();return '▶ One Click AI Edit chala diya — snake game khelo wait me 🐍'}
+ if(a=='transcribe'){if(!file)return '⚠ Pehle video upload karo.';$('transcribe').click();return '▶ Transcribe chala diya.'}
+ if(a=='enhance'){if(!cues.length)return '⚠ Pehle transcribe karo.';$('enhance').click();return '▶ Enhance chala diya.'}
+ if(a=='srt'){if(!cues.length)return '⚠ Captions nahi hain — pehle transcribe karo.';$('srt').click();return '⬇ .srt download ho gaya.'}
+ if(a=='export'){if(!file)return '⚠ Pehle video upload karo.';if(!cues.length)return '⚠ Pehle transcribe karo, phir export.';$('final').click();return '▶ Final video export chala diya.'}
+ return ''};
+const agMsg=(t,who)=>{let d=document.createElement('p');d.className='agmsg '+who;d.textContent=t;
+ $('agentmsgs').append(d);$('agentmsgs').scrollTop=1e9;return d};
+const agAsk=async q=>{let key=store.get(),plan=null,via='local';
+ if(key){try{let cur=cap.dataset.base||cap.className||'bold';
+   let prompt=`You are a video-editing agent inside a caption editor. User command (Hinglish/English): "${q}"
+Current state: template=${cur}, wordsOnScreen=${cfg.wps}, captionPosition=${cfg.pos>60?'top':cfg.pos>25?'center':'bottom'}, captions=${cues.length} lines, video=${file?file.name+' '+Math.round(vid.duration||0)+'s':'not uploaded'}.
+Transcript start: ${cues.slice(0,8).map(c=>c[2]).join(' ').slice(0,400)||'none yet'}
+Pick ONLY from allowed values, omit fields user did not ask for. If user asks a vibe (e.g. viral, pro, clean, energetic), choose fitting template/effect/sfx/words/position yourself.
+Return ONLY JSON {"reply":"1 short Hinglish line, kya kiya","template":"${Object.keys(CAPSTYLES).join('|')}","effect":"crash|punch|auto|fade|flash|slide","sfx":"pop|whoosh|click|ding|none","fx":"pop|bounce|blur|blurslide|slide|glow|shake|fade|auto","words":1-8,"position":"top|center|bottom","align":"left|center|right","size":"small|medium|big","color":"#rrggbb or color name","highlight":"#rrggbb or color name","action":"oneclick|transcribe|enhance|export|srt|none"}`;
+   plan=await geminiDirect(key,{prompt});via='Gemini'}catch(e){console.warn('Agent Gemini fail, local fallback:',e);plan=null}}
+ if(!plan)plan=agLocalParse(q);
+ let done=applyAgentPlan(plan),act=agRunAction(plan.action);
+ if(!done.length&&!act)return 'Samajh nahi aaya 🤔 Aise bolo: “Neon template, crash zoom, pop, 2 words, caption upar” ya “One Click chalao”.'+(key?'':' (Gemini key Settings me add karoge to main vibe bhi samjhunga.)');
+ return [(plan.reply&&via=='Gemini')?plan.reply:'Ho gaya ✅',...done,act].filter(Boolean).join('\n')};
+$('agentbtn').onclick=()=>{let a=$('agent'),open=a.hidden;a.hidden=!open;
+ $('agentbtn').setAttribute('aria-expanded',open);if(open)$('agentin').focus()};
+$('agentclose').onclick=()=>{$('agent').hidden=true;$('agentbtn').setAttribute('aria-expanded',false);$('agentbtn').focus()};
+document.querySelectorAll('.agchips button').forEach(b=>b.onclick=()=>{$('agentin').value=b.textContent;$('agentform').requestSubmit()});
+$('agentform').onsubmit=async e=>{e.preventDefault();let q=$('agentin').value.trim();if(!q)return;
+ $('agentin').value='';agMsg(q,'me');let btn=e.target.querySelector('button');btn.disabled=true;
+ let wait=agMsg('Soch raha hu… ✦','bot');
+ try{wait.textContent=await agAsk(q)}catch(err){wait.textContent='✕ '+shortErr(err)}
+ btn.disabled=false;$('agentmsgs').scrollTop=1e9;$('agentin').focus()};
