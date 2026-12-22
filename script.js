@@ -723,7 +723,13 @@ const enhanceFlow=async()=>{if(!cues.length){say('Pehle transcribe karo');return
   let j=await geminiDirect(key,{prompt:`Enhance these caption lines: fix spelling and punctuation, clean filler spacing, keep the SAME natural language (Hinglish stays Hinglish, do NOT translate), keep meaning and roughly same words. Return ONLY JSON {"lines":["..."]} with EXACTLY ${cues.length} lines in same order. Lines:\n`+cues.map((c,i)=>i+': '+c[2]).join('\n')});
   clearInterval(gpTimer);
   if(!Array.isArray(j.lines)||j.lines.length!=cues.length)throw Error('Result gadbad. Dobara try karo.');
-  cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);words=[];render();
+  let oldWt=cues.map(c=>cueWordTimes(c,c[2].split(/\s+/).filter(Boolean)));
+  cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);
+  // Word highlight ke real timestamps enhance ke baad bhi rakho (word count same ho to)
+  let nw=[],wOk=true;cues.forEach((c,i)=>{let ws=c[2].split(/\s+/).filter(Boolean);
+   if(ws.length!=oldWt[i].length)wOk=false;
+   ws.forEach((x,k)=>nw.push([oldWt[i][k]?oldWt[i][k][0]:c[0],oldWt[i][k]?oldWt[i][k][1]:c[1],x]))});
+  words=wOk?nw:[];render();
   gprog(100,'✓ Enhanced','Transcription enhanced by Gemini, timings same','done');
   say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same');$('enhance').disabled=false;return true}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail','','err');say('❌ '+shortErr(e))}
@@ -791,13 +797,26 @@ const ocWait=(from,to,pre='g')=>{ocRange=[from,to,pre];ocProg(from)};
 addEventListener('beforeunload',e=>{if(ocActive){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(ocActive&&document.hidden)$('ocpop').classList.add('warnflash')});
 const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
+// Tap-target mini game (One Click wait ke time): light hai — koi timer/loop nahi,
+// sirf click par score + transform se target move, export slow nahi hoga
+let ocgScore=0;
+const ocgMove=()=>{let b=$('ocgbox'),t=$('ocgtarget');if(!b||!t)return;
+ let x=Math.random()*Math.max(0,b.clientWidth-48),y=Math.random()*Math.max(0,b.clientHeight-48);
+ t.style.transform=`translate(${x}px,${y}px)`};
+$('ocgtarget').onclick=e=>{e.preventDefault();ocgScore++;$('ocgscore').textContent=ocgScore;ocgMove()};
+const ocgStart=()=>{ocgScore=0;$('ocgscore').textContent=0;$('ocgame').hidden=false;requestAnimationFrame(ocgMove)};
+const ocgStop=()=>{$('ocgame').hidden=true};
 $('occlose').onclick=$('ocok').onclick=()=>{$('ocsummary').hidden=true;$('oneclick').focus()};addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('ocsummary').hidden)$('ocok').click();else if(!$('settings').hidden)$('gear').click()});
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
  let btn=$('oneclick');btn.disabled=true;ocActive=true;document.body.classList.add('oc-running');ocShown=0;ocRender();$('ocsummary').hidden=true;
+ // Sab auto defaults: purane manual clips/position/words setting carry nahi hogi —
+ // full timeline real captions, drag default center position, 3 words, word highlight, fast export
+ manual=[];aiBeats=null;selClip=null;cfg.wps=3;cfg.x=0;cfg.pos=14;cfg.fx='auto';capPosSave();style();
+ let wpsEl=$('tlwps');if(wpsEl)wpsEl.value='3';ocgStart();
  try{ocStep(0,'active');ocWait(5,40);
   let ok=await($('engine').value=='groq'?groqFlow():geminiFlow());
   if(!ok||!cues.length){ocStep(0,'err');ocProg(100,'1/7 ✕ Transcribe fail — Settings/API key check karo','err');
-   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running')},3500);btn.disabled=false;return}
+   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running')},3500);btn.disabled=false;return}
   ocStep(0,'done');
   ocStep(1,'active');ocWait(45,65);
   let enh=store.get()?await enhanceFlow():false;
@@ -824,7 +843,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(6,fok?'done':'err');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
-  ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
- catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running')},3500)}
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial template + word highlight + default center position — poori timeline',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — real captions poori timeline, '+cues.length+' lines',fok?'✓ Fast export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo',...(ocgScore?['🎯 Tap game score: '+ocgScore]:[])].map(x=>'<li>'+x+'</li>').join('');
+  ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
+ catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
