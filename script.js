@@ -47,7 +47,7 @@ let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];
- $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Final ready';$('player').append(oc)}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
+ $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('player').append(oc)}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
@@ -208,7 +208,7 @@ const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/web
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('prog').textContent='✅ Downloaded captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB)';
  eprog(100,'✓ Downloaded','captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
- say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
+ fok=true;say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
 mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=finish;
 mr.onerror=()=>rej(Error('WebM recording ruk gayi'));
 vid.pause();vid.currentTime=0;
@@ -351,7 +351,7 @@ const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
-$('final').disabled=true;fflog='';epT0=Date.now();
+$('final').disabled=true;fflog='';epT0=Date.now();let fok=false;
 eprog(5,'Final video shuru…','Chosen style me captions burn honge');
 try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait karo');
  $('prog').textContent='Loading…';eprog(12,'Engine loading…','Pehli baar ~31MB load hoga');
@@ -385,16 +385,16 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('prog').textContent='✅ Downloaded captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)';
  eprog(100,'✓ Downloaded','captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
- say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
+ fok=true;say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
 catch(e){console.warn('MP4 export:',e,fflog);
  say('MP4 skip — WebM final video bana raha hai…');
  $('prog').textContent='WebM final video ban raha hai…';
  eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
- try{await burnWebM()}
+ try{await burnWebM();fok=true}
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
   eprog(100,'✕ Final video fail','','err');
   say('❌ '+shortErr(e2)+' .srt download kar lo.')}}
-$('final').disabled=false};
+$('final').disabled=false;return fok};
 
 
 // Settings: user Gemini key, localStorage only (like CareerMatch)
@@ -545,7 +545,7 @@ const groqFlow=async()=>{if(!file){say('Upload video first');return false}
  $('transcribe').disabled=false;return false};
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
 
-// One Click AI Edit: transcribe -> enhance -> Editorial -> editor-beats effects -> final ready
+// One Click AI Edit: transcribe -> enhance -> Editorial -> effects -> auto final download
 let ocTimer;
 const ocProg=(pct,label,cls='')=>{let p=$('ocpop');p.hidden=false;p.className='show '+cls;
  $('ocfill').style.width=pct+'%';$('ocpct').textContent=pct+'%';$('oclabel').textContent=label;
@@ -568,10 +568,12 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   $('zoom').value='auto';$('trans').value='fade';$('sfx').value='pop';
   ['zoom','trans','sfx'].forEach(id=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}});
   if(vid.paused)vfxFrame();
-  ocProg(100,'5/5 ✓ Ready — Final video download dabao'+(enh?'':' (enhance skip)'),'done');
   $('final').disabled=false;$('final').classList.add('ready');
-  let ex=$('exportCard');if(ex){ex.open=true;ex.scrollIntoView({behavior:'smooth',block:'center'})}
-  say('✅ One Click AI Edit ready — Final video download dabao');
+  let ex=$('exportCard');if(ex)ex.open=true;
+  ocWait(90,99,'5/5 Final video auto download ho raha hai…'+(enh?'':' (enhance skip)'));
+  let fok=await $('final').onclick();
+  ocProg(100,fok?'5/5 ✓ Done — Final video auto download ho gaya':'5/5 ✕ Download fail — .srt try karo',fok?'done':'err');
+  if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
   setTimeout(()=>$('ocpop').hidden=true,4000)}
  catch(e){ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
  btn.disabled=false};
