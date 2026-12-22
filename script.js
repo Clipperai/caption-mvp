@@ -6,7 +6,7 @@ b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('player').hidden=false;$('player').scrollIntoView({behavior:'smooth',block:'center'});
-$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
+$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=$('groq').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -173,3 +173,41 @@ $('savekey').onclick=()=>{const k=$('apikey').value.trim();
  $('apikey').value='';keyState()};
 $('apikey').onkeydown=e=>{if(e.key==='Enter')$('savekey').click()};
 $('clearkey').onclick=()=>{store.del();$('apikey').value='';keyState()};
+
+// Groq Whisper: user key localStorage only, audio extracted in browser, direct to Groq
+const gstore={get(){try{return localStorage.getItem('cap_groq_key')}catch{return null}},
+ set(v){try{localStorage.setItem('cap_groq_key',v);return true}catch{return false}},
+ del(){try{localStorage.removeItem('cap_groq_key')}catch{}}};
+const groqState=()=>$('groqstate').textContent=gstore.get()?'✅ Groq key saved in this browser.':'No Groq key saved — add one to use Groq Whisper.';
+$('gear').addEventListener('click',groqState);
+$('savegroq').onclick=()=>{const k=$('groqkey').value.trim();
+ if(!k)return $('groqstate').textContent='Paste a Groq key first.';
+ if(!gstore.set(k))return $('groqstate').textContent='Browser blocked storage — key not saved.';
+ $('groqkey').value='';groqState()};
+$('groqkey').onkeydown=e=>{if(e.key==='Enter')$('savegroq').click()};
+$('cleargroq').onclick=()=>{gstore.del();$('groqkey').value='';groqState()};
+$('groq').onclick=async()=>{if(!file)return say('Upload video first');
+ const key=gstore.get();
+ if(!key){$('settings').hidden=false;groqState();$('groqkey').focus();return say('Add your Groq API key in Settings first')}
+ $('groq').disabled=true;
+ try{let a;try{a=await audioOnly()}catch{a=file}
+  say('Groq Whisper transcribing…');
+  let fd=new FormData();
+  fd.append('file',a,a===file?file.name:'audio.webm');
+  fd.append('model','whisper-large-v3-turbo');
+  fd.append('response_format','verbose_json');
+  fd.append('timestamp_granularities[]','word');
+  fd.append('timestamp_granularities[]','segment');
+  let r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
+   {method:'POST',headers:{Authorization:'Bearer '+key},body:fd});
+  let j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(j.error?.message||j.error||('Groq '+r.status));
+  cues=[];
+  if(j.words?.length){for(let i=0;i<j.words.length;i+=5){let w=j.words.slice(i,i+5);
+   cues.push([w[0].start,w[w.length-1].end,w.map(x=>x.word.trim()).join(' ')])}}
+  else if(j.segments?.length)cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);
+  else if(j.text){$('tx').value=j.text;$('make').click()}
+  if(!cues.length)throw Error('Groq returned no captions');
+  render();say('Groq Whisper done: '+cues.length+' lines')}
+ catch(e){say('Groq Whisper: '+e.message)}
+ $('groq').disabled=false};
