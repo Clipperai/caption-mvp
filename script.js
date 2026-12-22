@@ -251,17 +251,26 @@ lines.forEach((line,li)=>{let cx=(720-widths[li])/2,y=base+li*lh;
   x.fillStyle=i==k?s.hl:s.col;x.fillText(word,cx+padX+dx,y+dy);
   if(s.underline&&i==k){x.shadowColor='transparent';x.fillStyle=s.hl;x.fillRect(cx+padX+dx,y+dy+s.size*.14,ww-padX*2,s.size*.06)}
   cx+=ww+gap})});x.restore()};
+// Aw Snap fix: export halka rakho — tablet/low-memory par 720x1280+zoompan 1440x2560 renderer crash karta tha
+let EW=540,EH=960,EFPS=24;
+const pickExport=()=>{let dur=vid.duration||0,mb=file?file.size/1048576:0,mem=navigator.deviceMemory||4;
+ let big=dur<=45&&mb<=35&&mem>=8; // sirf strong device + chhoti video par 720p
+ EW=big?720:540;EH=big?1280:960;EFPS=big?30:24;
+ if(dur>120||mb>90){EW=480;EH=854;EFPS=24}
+ return EW+'x'+EH};
 const burnWebM=()=>new Promise(async(res,rej)=>{try{
-let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
-let x=cv.getContext('2d'),s=cv.captureStream(30);
+let cv=document.createElement('canvas');cv.width=EW;cv.height=EH;
+let x=cv.getContext('2d'),s=cv.captureStream(EFPS);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
 let sfxDest,sfxAC,lastSfxT=-.01;
 if(vfx().sfx!='none'){try{sfxAC=new AudioContext();sfxDest=sfxAC.createMediaStreamDestination();
  sfxDest.stream.getAudioTracks().forEach(t=>s.addTrack(t))}catch{}}
-let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+let mime=['video/webm;codecs=vp8,opus','video/webm','video/webm;codecs=vp9,opus'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
 if(!mime)return rej(Error('is browser me video record support nahi hai'));
-let mr=new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:6e6}),ch=[],done=false;
-const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/webm'});
+let mr=new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:2500000}),ch=[],done=false;
+const cleanup=()=>{try{s.getTracks().forEach(t=>t.stop())}catch{} try{sfxAC&&sfxAC.close()}catch{}
+ cv.width=cv.height=0;ch=[]};
+const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/webm'});cleanup();
  if(blob.size<1000)return rej(Error('WebM file khaali bani — video dobara try karo'));
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captioned.webm';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -269,13 +278,14 @@ const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/web
  eprog(100,'✓ Downloaded','captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
  fok=true;say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
 mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=finish;
-mr.onerror=()=>rej(Error('WebM recording ruk gayi'));
+mr.onerror=()=>{cleanup();rej(Error('WebM recording ruk gayi'))};
 vid.pause();vid.currentTime=0;
 await new Promise(r=>{vid.onseeked=r;setTimeout(r,800)});
 await vid.play();mr.start(250);
 (function draw(){if(vid.ended||vid.paused&&vid.currentTime>=(vid.duration||0)-.1){if(mr.state!='inactive')mr.stop();return}
 let k=Math.max(720/(vid.videoWidth||720),1280/(vid.videoHeight||1280)),w=(vid.videoWidth||720)*k,h=(vid.videoHeight||1280)*k;
 let sc=zoomAt(vid.currentTime),tp=transAt(vid.currentTime),tr=transTypeAt(vid.currentTime);
+x.setTransform(EW/720,0,0,EH/1280,0,0);
 x.fillStyle='#000';x.fillRect(0,0,720,1280);x.save();
 x.translate(360+(tr=='slide'?tp*58:0),640);x.scale(sc,sc);x.drawImage(vid,-w/2,-h/2,w,h);x.restore();
 if(tr=='fade'||tr=='flash'){x.fillStyle=tr=='flash'?`rgba(255,255,255,${tp*.85})`:`rgba(0,0,0,${tp*.85})`;x.fillRect(0,0,720,1280)}
@@ -383,36 +393,36 @@ s.src=src;s.onload=res;s.onerror=()=>rej(Error('Engine load fail. Dobara try kar
 const ffPiece=(list,fn,fb)=>{let e=fb;for(let i=list.length-1;i>=0;i--){
  let a=list[i].t.toFixed(2),b=(list[i].t+1.1).toFixed(2);
  e=`if(between(T,${a},${b}),${fn(a,list[i])},${e})`}return e};
-const ffVf=()=>{let bs=beats(),zb=bs.filter(b=>b.zoom),tb=bs.filter(b=>b.tr),vf;
- if(!zb.length)vf='scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30';
+const ffVf=()=>{let bs=beats(),zb=bs.filter(b=>b.zoom),tb=bs.filter(b=>b.tr),vf,W=EW,H=EH,F=EFPS;
+ if(!zb.length)vf=`scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${F}`;
  else{let z=ffPiece(zb,(a,b)=>b.zoom=='crash'
    ?`1+0.25*min(1,(T-${a})/0.12)*(1-min(1,max(0,T-${a}-0.35)/0.65))`
-   :`1+0.12*min(1,(T-${a})/0.25)*(1-min(1,max(0,T-${a}-0.45)/0.6))`,'1').replace(/T/g,'(on/30)');
-  vf=`scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,setsar=1,fps=30,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=720x1280:fps=30`}
+   :`1+0.12*min(1,(T-${a})/0.25)*(1-min(1,max(0,T-${a}-0.45)/0.6))`,'1').replace(/T/g,'(on/'+F+')');
+  // zoom ke liye sirf 1.5x pre-scale (pehle 2x=1440x2560, wahi memory spike tha)
+  vf=`scale=${W*3/2|0}:${H*3/2|0}:force_original_aspect_ratio=increase,crop=${W*3/2|0}:${H*3/2|0},setsar=1,fps=${F},zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${F}`}
  let fb=tb.filter(b=>b.tr=='fade'||b.tr=='flash'),sb=tb.filter(b=>b.tr=='slide');
  if(fb.length){let br=ffPiece(fb,(a,b)=>`${b.tr=='flash'?'':'-'}0.85*max(0,1-(T-${a})/0.28)`,'0').replace(/T/g,'t');
   vf+=`,eq=brightness='${br}':eval=frame`}
  if(sb.length){let cx=ffPiece(sb,a=>`36+58*max(0,1-(T-${a})/0.28)`,'36').replace(/T/g,'t');
-  vf+=`,pad=792:1280:36:0:black,crop=720:1280:x='${cx}':y=0`}
+  vf+=`,pad=${EW+72}:${EH}:36:0:black,crop=${EW}:${EH}:x='${cx}':y=0`}
  return vf+',subtitles=caps.ass'};
-const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),
- off=new OfflineAudioContext(2,Math.ceil(44100*dur),44100);
- try{let buf=await decodeAudio(),src=off.createBufferSource();src.buffer=buf;
-  src.connect(off.destination);src.start()}catch{}
+const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),SR=22050,
+ off=new OfflineAudioContext(1,Math.ceil(SR*dur),SR); // sirf SFX track, mono — original audio ffmpeg amix karega
  beats().forEach(b=>{if(b.sfx)playSfx(b.sfx,off,off.destination,b.t+.01)});
- let r=await off.startRendering(),n=r.length,b=new ArrayBuffer(44+n*4),v=new DataView(b),
+ let r=await off.startRendering(),n=r.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),
  ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
- ws(0,'RIFF');v.setUint32(4,36+n*4,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
- v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,44100,true);v.setUint32(28,176400,true);
- v.setUint16(32,4,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*4,true);
- let L=r.getChannelData(0),R=r.getChannelData(1);
- for(let i=0;i<n;i++){v.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true);
-  v.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true)}
+ ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);
+ v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+ let L=r.getChannelData(0);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,L[i]))*32767,true);
  return new Uint8Array(b)};
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
 $('final').disabled=true;fflog='';epT0=Date.now();let fok=false;
+vid.pause();decoded=null;audioBlob=null; // transcribe ke bade buffers export se pehle free
+let esize=pickExport();
 eprog(5,'Final video shuru…','Chosen style me captions burn honge');
 try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait karo');
  $('prog').textContent='Loading…';eprog(12,'Engine loading…','Pehli baar ~31MB load hoga');
@@ -427,18 +437,28 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
   coreURL:await tb(core+'/ffmpeg-core.js','text/javascript'),
   wasmURL:await tb(core+'/ffmpeg-core.wasm','application/wasm')})}
  say('MP4 final video ban raha hai… tab band mat karo');
- eprog(28,'Video taiyaar kar raha hai…','Chosen caption style apply ho raha hai');
+ eprog(28,'Video taiyaar kar raha hai…','Chosen caption style apply ho raha hai · '+esize);
  let ext=(file.name.match(/\.(mp4|mov|webm|mkv|avi|m4v)$/i)||['','.mp4'])[0].toLowerCase()||'.mp4';
  for(let f of['in'+ext,'caps.ass','sfx.wav','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
  await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
  let hasSfx=beats().some(b=>b.sfx);
  if(hasSfx)await ffm.writeFile('sfx.wav',await makeSfxWav());
- let code=await ffm.exec(['-y','-i','in'+ext,...(hasSfx?['-i','sfx.wav']:[]),
-  '-map','0:v:0','-map',hasSfx?'1:a':'0:a?','-vf',ffVf(),
-  '-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k',
-  ...(hasSfx?['-shortest']:[]),'-movflags','+faststart','out.mp4']);
+ let vf=ffVf(),args=['-y','-i','in'+ext,...(hasSfx?['-i','sfx.wav']:[])];
+ if(hasSfx)args.push('-filter_complex',`[0:v]${vf}[v];[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0[a]`,
+  '-map','[v]','-map','[a]');
+ else args.push('-map','0:v:0','-map','0:a?','-vf',vf);
+ args.push('-c:v','libx264','-preset','ultrafast','-crf','28','-pix_fmt','yuv420p',
+  '-x264-params','threads=2:rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','96k',
+  '-movflags','+faststart','out.mp4');
+ let code=await ffm.exec(args);
+ if(code&&hasSfx){ // original audio track na ho to amix fail — sirf SFX audio se retry
+  code=await ffm.exec(['-y','-i','in'+ext,'-i','sfx.wav','-map','0:v:0','-map','1:a','-vf',vf,
+   '-c:v','libx264','-preset','ultrafast','-crf','28','-pix_fmt','yuv420p',
+   '-x264-params','threads=2:rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','96k','-shortest',
+   '-movflags','+faststart','out.mp4'])}
  if(code)throw Error('Video nahi bana. Dobara try karo.');
+ for(let f of['in'+ext,'caps.ass','sfx.wav'])try{await ffm.deleteFile(f)}catch{} // out copy se pehle FS free
  let data=await ffm.readFile('out.mp4');
  if(!data||data.byteLength<1000)throw Error('Video nahi bana. Dobara try karo.');
  let blob=new Blob([data.buffer],{type:'video/mp4'}),a=document.createElement('a');
@@ -448,6 +468,7 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  eprog(100,'✓ Downloaded','captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
  fok=true;say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
 catch(e){console.warn('MP4 export:',e,fflog);
+ if(ffm){try{ffm.terminate()}catch{} ffm=null} // WebM fallback se pehle WASM memory free, warna do heavy ek saath
  say('MP4 skip — WebM final video bana raha hai…');
  $('prog').textContent='WebM final video ban raha hai…';
  eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
@@ -455,6 +476,7 @@ catch(e){console.warn('MP4 export:',e,fflog);
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
   eprog(100,'✕ Final video fail','','err');
   say('❌ '+shortErr(e2)+' .srt download kar lo.')}}
+if(ffm){try{ffm.terminate()}catch{} ffm=null}
 $('final').disabled=false;return fok};
 
 
