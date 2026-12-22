@@ -13,7 +13,7 @@ Transcribe speech with accurate timings (Hinglish as spoken), short caption line
   method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
   body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();
- if(!r.ok)return{statusCode:r.status,body:JSON.stringify({error:j.error?.message||'Gemini error'})};
+ if(!r.ok)return{statusCode:r.status,body:JSON.stringify({error:'Model limit hit. Try again later.'})};
  try{return{statusCode:200,headers:{'content-type':'application/json'},
   body:j.candidates[0].content.parts.map(p=>p.text||'').join('')}}
  catch{return{statusCode:502,body:JSON.stringify({error:'Bad Gemini reply'})}}

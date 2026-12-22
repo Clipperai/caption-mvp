@@ -1,4 +1,16 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],words=[],file,audioBlob;
+const shortErr=e=>{let m=String(e&&e.message||e||'');
+ if(/high demand|overload|unavailable|quota|rate.?limit|429|503|resource_exhausted/i.test(m))return 'Model limit hit. Try again later.';
+ if(/api.?key|invalid.*key|permission|unauthor|401|403/i.test(m))return 'Invalid API key. Settings check karo.';
+ if(/network|fetch|internet|offline/i.test(m))return 'Network fail. Internet check karo.';
+ if(/no captions|returned no/i.test(m))return 'No captions mile. Dobara try karo.';
+ if(/bada hai|too large|25MB|inline limit|413/i.test(m))return 'Clip bada hai. Chhoti clip try karo.';
+ if(/no audio/i.test(m))return 'Audio nahi mila is video me.';
+ if(/cdn|load fail|engine/i.test(m))return 'Engine load fail. Dobara try karo.';
+ if(/json|mismatch|valid/i.test(m))return 'Result gadbad. Dobara try karo.';
+ if(/encode|khaali|record|webm|mp4|support nahi/i.test(m))return 'Video nahi bana. Dobara try karo.';
+ if(/add your|settings me add/i.test(m))return 'API key Settings me add karo.';
+ return m.length>60||/[{}]|https?:/.test(m)?'Kuch fail hua. Dobara try karo.':m};
 const say=m=>{if(typeof liveTimer!='undefined'){clearInterval(liveTimer);liveProg=null}let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
 $('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.textContent=m;s2.dataset.k=k}$('skel').style.display=k=='work'?'block':'none';
 let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
@@ -195,15 +207,15 @@ Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}
  const main=gModel('cap_gemini_model','gemini-2.5-flash'),fb=gModel('cap_gemini_fallback','gemini-2.5-flash-lite');
  try{return await geminiCall(key,main,parts)}
  catch(e){if(!e.retry||fb==main)throw e;
-  say('⚠ '+main+' busy/fail — fallback '+fb+' try kar raha hai…');
-  try{let j=await geminiCall(key,fb,parts);say('✅ Fallback '+fb+' se ho gaya');return j}
-  catch(e2){throw Error(main+': '+e.message+' | Fallback '+fb+': '+e2.message)}}};
+  say('Model limit hit. Using fallback.');
+  try{let j=await geminiCall(key,fb,parts);say('✅ Fallback se ho gaya');return j}
+  catch(e2){console.warn('Gemini both fail:',e,e2);let x=Error(shortErr(e2));x.retry=false;throw x}}};
 const geminiAnalyze=async text=>{ // Pipeline: Groq timings rakho, Gemini sirf analyze kare
  let key=store.get();
  if(key)return geminiDirect(key,{text,analyze:true});
  let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
  let j=await r.json().catch(()=>null);
- if(!r.ok||!j||j.error)throw Error('Gemini key Settings me add karo analyze ke liye');
+ if(!r.ok||!j||j.error)throw Error('API key Settings me add karo.');
  return j};
 
 
@@ -230,7 +242,7 @@ return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k
 w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}${fxTag}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0\\blur0\\frz0\\fsp${Math.round(fs*(s.spacing||0))}}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
-s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
+s.src=src;s.onload=res;s.onerror=()=>rej(Error('Engine load fail. Dobara try karo.'));document.head.append(s)});
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
@@ -257,9 +269,9 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  let code=await ffm.exec(['-y','-i','in'+ext,'-map','0:v:0','-map','0:a?','-vf',
   'scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30,subtitles=caps.ass',
   '-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4']);
- if(code)throw Error('encode ruk gaya (code '+code+')');
+ if(code)throw Error('Video nahi bana. Dobara try karo.');
  let data=await ffm.readFile('out.mp4');
- if(!data||data.byteLength<1000)throw Error('MP4 file khaali bani');
+ if(!data||data.byteLength<1000)throw Error('Video nahi bana. Dobara try karo.');
  let blob=new Blob([data.buffer],{type:'video/mp4'}),a=document.createElement('a');
  a.href=URL.createObjectURL(blob);a.download='captioned.mp4';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -272,8 +284,8 @@ catch(e){console.warn('MP4 export:',e,fflog);
  eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
  try{await burnWebM()}
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
-  eprog(100,'✕ Final video fail',e2.message,'err');
-  say('❌ Final video nahi bana: '+e2.message+' — chhoti clip try karo ya .srt caption file download kar lo')}}
+  eprog(100,'✕ Final video fail',shortErr(e2),'err');
+  say('❌ '+shortErr(e2)+' .srt download kar lo.')}}
 $('final').disabled=false};
 
 
@@ -334,7 +346,7 @@ const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
  x.upload.onprogress=e=>{if(e.lengthComputable)gprog(20+40*e.loaded/e.total,'Groq uploading…','Audio Groq ko bhej raha hai')};
  x.onload=()=>{clearInterval(gpTimer);let j;try{j=JSON.parse(x.responseText)}catch{j={}}
   x.status>=200&&x.status<300?res(j):rej(Error(j.error?.message||j.error||('Groq '+x.status)))};
- x.onerror=()=>{clearInterval(gpTimer);rej(Error('network fail — internet check karo'))};
+ x.onerror=()=>{clearInterval(gpTimer);rej(Error('Network fail. Internet check karo.'))};
  x.send(fd);let p=60;gpTimer=setInterval(()=>{p=Math.min(90,p+1);
   gprog(p,'Groq transcribing…','Natural language me likh raha hai, translate nahi')},700)});
 const renderAnalysis=a=>{let box=$('analysis');if(!a)return;
@@ -353,7 +365,7 @@ const geminiFlow=async()=>{const key=store.get();
  $('transcribe').disabled=true;gpT0=Date.now();
  try{gprog(5,'Gemini shuru…','Audio extract kar raha hai (no realtime play)');
   let a;try{a=await audioOnly()}catch{a=file}
-  if(a.size>18e6)throw Error('audio bahut bada hai Gemini inline limit ke liye — chhoti clip ya Groq use karo');
+  if(a.size>18e6)throw Error('Clip bada hai. Chhoti clip try karo.');
   gprog(20,'Gemini uploading…','Audio Gemini ko bhej raha hai');say('Gemini transcribing…');
   fakeProg(20,90,'Gemini transcribing…','Natural language me likh raha hai, translate nahi');
   let lang=$('glang').value,langTxt=lang=='en'?'English me, jaise bola gaya hai':lang=='hi'?'Hindi/Hinglish natural language me, jaise bola gaya hai, English me translate mat karo, English words English me rakho':'original natural language me, translate mat karo';
@@ -361,12 +373,12 @@ const geminiFlow=async()=>{const key=store.get();
    prompt:`Transcribe this audio ${langTxt}. Return ONLY JSON: {"cues":[[startSeconds,endSeconds,"text"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}. Short cues, accurate start/end seconds, exact spoken words.`});
   clearInterval(gpTimer);gprog(92,'Gemini done','Captions bana raha hai');
   cues=(j.cues||[]).map(c=>[+c[0]||0,+c[1]||(+c[0]||0)+2,String(c[2]||'').trim()]).filter(c=>c[2]&&c[1]>c[0]);
-  if(!cues.length)throw Error('Gemini returned no captions');
+  if(!cues.length)throw Error('No captions mile. Dobara try karo.');
   words=[];regroup();
   renderAnalysis(j.analysis);
   gprog(100,'✓ Done','Gemini transcription complete','done');
   say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''))}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail',e.message,'err');say('Gemini transcribe: '+e.message)}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail',shortErr(e),'err');say('❌ '+shortErr(e))}
  $('transcribe').disabled=false};
 $('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo');
  const key=store.get();
@@ -376,11 +388,11 @@ $('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo
   fakeProg(10,90,'Gemini enhance…','Natural language same, timings preserve');
   let j=await geminiDirect(key,{prompt:`Enhance these caption lines: fix spelling and punctuation, clean filler spacing, keep the SAME natural language (Hinglish stays Hinglish, do NOT translate), keep meaning and roughly same words. Return ONLY JSON {"lines":["..."]} with EXACTLY ${cues.length} lines in same order. Lines:\n`+cues.map((c,i)=>i+': '+c[2]).join('\n')});
   clearInterval(gpTimer);
-  if(!Array.isArray(j.lines)||j.lines.length!=cues.length)throw Error('Gemini enhance lines mismatch — dobara try karo');
+  if(!Array.isArray(j.lines)||j.lines.length!=cues.length)throw Error('Result gadbad. Dobara try karo.');
   cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);words=[];render();
   gprog(100,'✓ Enhanced','Transcription enhanced by Gemini, timings same','done');
   say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same')}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail',e.message,'err');say('Gemini enhance fail: '+e.message)}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail',shortErr(e),'err');say('❌ '+shortErr(e))}
  $('enhance').disabled=!cues.length};
 const groqFlow=async()=>{if(!file)return say('Upload video first');
  const key=gstore.get();
@@ -391,7 +403,7 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
   gprog(20,'Groq ready','Audio ready — upload shuru');
   say('Groq Whisper transcribing…');
   let fd=new FormData();
-  if(a.size>25e6)throw Error('audio 25MB se bada hai Groq free limit — chhoti clip use karo');
+  if(a.size>25e6)throw Error('Clip bada hai. Chhoti clip try karo.');
   fd.append('file',a,a===file?file.name:'audio.'+(a.type.includes('wav')?'wav':a.type.includes('mp4')?'m4a':'webm'));
   fd.append('model','whisper-large-v3-turbo');
   fd.append('response_format','verbose_json');
@@ -410,7 +422,7 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
   if(j.words?.length){words=j.words.map(w=>[w.start,w.end,w.word.trim()]).filter(w=>w[2]);regroup()}
   else if(j.segments?.length){cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);regroup()}
   else if(j.text){$('tx').value=j.text;$('make').click()}
-  if(!cues.length)throw Error('Groq returned no captions');
+  if(!cues.length)throw Error('No captions mile. Dobara try karo.');
   gprog(96,'Gemini analyze…','Groq transcript par analysis');
   say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
   try{let j=await geminiAnalyze(cues.map(c=>c[2]).join(' '));
@@ -418,8 +430,7 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
    gprog(100,'✓ Done','Groq transcription + Gemini analysis complete','done');
    say('Groq + Gemini done: '+cues.length+' lines + analysis')}
   catch(e){gprog(100,'✓ Groq done','Captions ready — analysis skip','done');
-   say('Groq done: '+cues.length+' lines. Analyze skip: '+e.message)}}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail',e.message,'err');
-  say('Groq Whisper: '+e.message)}
+   say('Groq done: '+cues.length+' lines. Analysis skip.')}}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail',shortErr(e),'err');say('❌ '+shortErr(e))}
  $('transcribe').disabled=false};
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
