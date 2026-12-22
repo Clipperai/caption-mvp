@@ -3,7 +3,7 @@
 <header><b>✦ Caption<span>MVP</span></b><small>Drop video → Gemini captions → export</small><nav><a href=#>Home</a><button id=gear type=button aria-label=Settings>⚙ Settings</button></nav></header>
 <section id=settings hidden><b>Gemini API key</b><small>Your key stays in this browser (localStorage) — never stored on our backend. <a href=https://aistudio.google.com/apikey target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=apikey type=password placeholder="Paste your Gemini API key" autocomplete=off><button id=savekey type=button>Save</button><button id=clearkey class=alt type=button>Remove</button></div><small id=keystate></small></section>
 <section class=hero><span class=badge>✓ 100% Free · No Login · No Watermark</span><h1>Add Captions to Videos<br><span>Directly in Your Browser</span></h1><p>Upload a reel, auto-generate word-timed captions with Gemini or Whisper, style them, and export — free, no sign-up.</p>
-<div class=choose onclick="drop.click()"><i>⬆</i><b>Drop a video to start</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small><span>Choose Video</span></div>
+<div class=choose id=choose onclick="drop.click()"><i>⬆</i><b>Drop a video to start</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small><span>Choose Video</span></div>
 <div class=trust><b>✓ No watermark</b><b>✓ No login</b><b>✓ Browser-based</b><b>✓ SRT / VTT / ASS</b></div></section>
 <section class=sec><h2>How it works</h2><p>Three steps. Under a minute to start.</p><div class=grid>
 <div class=feat><em>01</em><h3>Drop your video</h3><p>Drag in a reel or tap Choose Video. Nothing uploads to our server.</p></div>
@@ -16,7 +16,7 @@
 <div class=feat><em>✦</em><h3>Timeline editor</h3><p>Click a cue to seek, search lines, edit text and timing.</p></div>
 <div class=feat><em>✦</em><h3>Exports</h3><p>SRT, VTT, karaoke ASS, WebM and FFmpeg burn-in MP4.</p></div>
 <div class=feat><em>✦</em><h3>MP4 to audio</h3><p>Extract audio from your video and download it in one tap.</p></div></div></section>
-<main><section class=left><div id=stage class=small><video id=vid controls playsinline></video>
+<main><section class=left id=player hidden><div id=stage class=small><video id=vid controls playsinline></video>
 <div id=drop><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></div><div id=cap class=bold></div><button id=fs title=Fullscreen aria-label=Fullscreen>⛶</button></div>
 <div id=tl title="Timeline"><div id=play></div></div><p id=status>Upload a video to start</p></section>
 <section>

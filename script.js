@@ -5,11 +5,12 @@ b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('player').hidden=false;$('player').scrollIntoView({behavior:'smooth',block:'center'});
 $('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+$('choose').ondragover=e=>e.preventDefault();$('choose').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
 function render(){$('count').textContent=cues.length||'';$('cues').innerHTML='';
 if(!cues.length)$('cues').innerHTML='<p class=empty>No captions yet.</p>';tl();cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
