@@ -79,6 +79,46 @@ const regroup=()=>{let n=+$('wps').value||3;
   cues.push([w[0][0],w[w.length-1][1],w.map(x=>x[2]).join(' ')])}
  render();say('Words on screen: '+n+' — '+cues.length+' lines')};
 $('wps').onchange=regroup;
+// Video effects — ek hi spec preview + WebM + MP4. SFX original synth (free/commercial).
+const vfx=()=>({zoom:$('zoom').value,tr:$('trans').value,sfx:$('sfx').value});
+const sceneAt=t=>{let i=cues.findIndex(c=>t>=c[0]&&t<c[1]);if(i>=0)return[i,t-cues[i][0]];let s=Math.floor(t/3);return[1000+s,t-s*3]};
+const zoomAt=t=>{let z=vfx().zoom;if(z=='none')return 1;let l=sceneAt(t)[1];
+ return z=='crash'?1+.25*Math.min(1,l/.12)-.07*Math.min(1,Math.max(0,l-.12)/.3):1+.12*Math.min(1,l/.6)};
+const transAt=t=>Math.max(0,1-sceneAt(t)[1]/.28);
+let sfxCtx;
+const playSfx=(type,ctx,dest,when)=>{if(type=='none')return;let t=when||ctx.currentTime,g=ctx.createGain();
+ g.gain.value=.18;g.connect(dest||ctx.destination);
+ const tone=(f0,f1,dur,ty='sine',vol=1)=>{let o=ctx.createOscillator(),og=ctx.createGain();o.type=ty;
+  o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
+  og.gain.setValueAtTime(vol,t);og.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.02)};
+ const noise=(dur,f0,f1)=>{let b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*dur),ctx.sampleRate),dd=b.getChannelData(0);
+  for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;let src=ctx.createBufferSource();src.buffer=b;
+  let f=ctx.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;
+  f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  let ng=ctx.createGain();ng.gain.setValueAtTime(.001,t);
+  ng.gain.exponentialRampToValueAtTime(1,t+dur*.4);ng.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f);f.connect(ng);ng.connect(g);src.start(t)};
+ if(type=='pop')tone(520,140,.16);
+ else if(type=='click'){tone(1800,900,.05,'square',.5);noise(.04,3000,2000)}
+ else if(type=='ding'){tone(1318,1318,.5);tone(1975,1975,.35,'sine',.4)}
+ else if(type=='whoosh')noise(.38,400,2400)};
+let lastScene=-1,vfxRaf;
+const vfxFrame=()=>{let t=vid.currentTime,{tr,sfx}=vfx(),si=sceneAt(t)[0],p=transAt(t);
+ vid.style.transform=`scale(${zoomAt(t)}) translateX(${tr=='slide'?p*8:0}%)`;
+ let o=$('vfxo');o.style.background=tr=='flash'?'#fff':'#000';
+ o.style.opacity=(tr=='fade'||tr=='flash')?p*.85:0;
+ if(!vid.paused&&si!=lastScene){if(lastScene>=0&&cues[si]&&Math.abs(t-cues[si][0])<.4){
+   try{sfxCtx??=new AudioContext();sfxCtx.resume();playSfx(sfx,sfxCtx)}catch{}}lastScene=si}
+ if(!vid.paused)vfxRaf=requestAnimationFrame(vfxFrame)};
+vid.addEventListener('play',()=>{cancelAnimationFrame(vfxRaf);lastScene=sceneAt(vid.currentTime)[0];vfxFrame()});
+vid.addEventListener('pause',()=>{cancelAnimationFrame(vfxRaf);vid.style.transform='';$('vfxo').style.opacity=0});
+vid.addEventListener('seeked',()=>{lastScene=sceneAt(vid.currentTime)[0];if(vid.paused)vfxFrame()});
+['zoom','trans','sfx'].forEach(id=>{try{let v=localStorage.getItem('cap_'+id);if(v)$(id).value=v}catch{}
+ $(id).onchange=()=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}if(vid.paused)vfxFrame()}});
+$('sfxtest').onclick=()=>{try{sfxCtx??=new AudioContext();sfxCtx.resume();
+ playSfx(vfx().sfx=='none'?'pop':vfx().sfx,sfxCtx)}catch{}};
+
 $('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
 vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
@@ -136,6 +176,9 @@ const burnWebM=()=>new Promise(async(res,rej)=>{try{
 let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
 let x=cv.getContext('2d'),s=cv.captureStream(30);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
+let sfxDest,sfxAC,lastSfxScene=-1;
+if(vfx().sfx!='none'){try{sfxAC=new AudioContext();sfxDest=sfxAC.createMediaStreamDestination();
+ sfxDest.stream.getAudioTracks().forEach(t=>s.addTrack(t))}catch{}}
 let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
 if(!mime)return rej(Error('is browser me video record support nahi hai'));
 let mr=new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:6e6}),ch=[],done=false;
@@ -153,7 +196,12 @@ await new Promise(r=>{vid.onseeked=r;setTimeout(r,800)});
 await vid.play();mr.start(250);
 (function draw(){if(vid.ended||vid.paused&&vid.currentTime>=(vid.duration||0)-.1){if(mr.state!='inactive')mr.stop();return}
 let k=Math.max(720/(vid.videoWidth||720),1280/(vid.videoHeight||1280)),w=(vid.videoWidth||720)*k,h=(vid.videoHeight||1280)*k;
-x.fillStyle='#000';x.fillRect(0,0,720,1280);x.drawImage(vid,(720-w)/2,(1280-h)/2,w,h);
+let sc=zoomAt(vid.currentTime),tp=transAt(vid.currentTime),tr=vfx().tr;
+x.fillStyle='#000';x.fillRect(0,0,720,1280);x.save();
+x.translate(360+(tr=='slide'?tp*58:0),640);x.scale(sc,sc);x.drawImage(vid,-w/2,-h/2,w,h);x.restore();
+if(tr=='fade'||tr=='flash'){x.fillStyle=tr=='flash'?`rgba(255,255,255,${tp*.85})`:`rgba(0,0,0,${tp*.85})`;x.fillRect(0,0,720,1280)}
+let si2=sceneAt(vid.currentTime)[0];
+if(sfxDest&&si2!=lastSfxScene){if(lastSfxScene>=0)playSfx(vfx().sfx,sfxAC,sfxDest);lastSfxScene=si2}
 let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
 if(c)drawCap(x,c,vid.currentTime)
 let wp=vid.duration?Math.min(95,10+vid.currentTime/vid.duration*85|0):10;
@@ -250,6 +298,36 @@ w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('Engine load fail. Dobara try karo.'));document.head.append(s)});
+
+// MP4 effects: piecewise ffmpeg expr per caption scene (T = time token)
+const ffPiece=(fn,fb)=>{let e=fb;for(let i=cues.length-1;i>=0;i--){
+ let a=cues[i][0].toFixed(2),b=cues[i][1].toFixed(2);
+ e=`if(between(T,${a},${b}),${fn(a)},${e})`}return e};
+const ffVf=()=>{let{zoom,tr}=vfx(),vf;
+ if(zoom=='none')vf='scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30';
+ else{let z=ffPiece(a=>zoom=='crash'
+   ?`1+0.25*min(1,(T-${a})/0.12)-0.07*min(1,max(0,T-${a}-0.12)/0.3)`
+   :`1+0.12*min(1,(T-${a})/0.6)`,'1').replace(/T/g,'(on/30)');
+  vf=`scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,setsar=1,fps=30,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=720x1280:fps=30`}
+ if(tr=='fade'||tr=='flash'){let br=ffPiece(a=>`${tr=='flash'?'':'-'}0.85*max(0,1-(T-${a})/0.28)`,'0').replace(/T/g,'t');
+  vf+=`,eq=brightness='${br}':eval=frame`}
+ else if(tr=='slide'){let cx=ffPiece(a=>`36+58*max(0,1-(T-${a})/0.28)`,'36').replace(/T/g,'t');
+  vf+=`,pad=792:1280:36:0:black,crop=720:1280:x='${cx}':y=0`}
+ return vf+',subtitles=caps.ass'};
+const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),
+ off=new OfflineAudioContext(2,Math.ceil(44100*dur),44100);
+ try{let buf=await decodeAudio(),src=off.createBufferSource();src.buffer=buf;
+  src.connect(off.destination);src.start()}catch{}
+ cues.forEach(c=>playSfx(vfx().sfx,off,off.destination,c[0]+.01));
+ let r=await off.startRendering(),n=r.length,b=new ArrayBuffer(44+n*4),v=new DataView(b),
+ ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ ws(0,'RIFF');v.setUint32(4,36+n*4,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,44100,true);v.setUint32(28,176400,true);
+ v.setUint16(32,4,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*4,true);
+ let L=r.getChannelData(0),R=r.getChannelData(1);
+ for(let i=0;i<n;i++){v.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true);
+  v.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true)}
+ return new Uint8Array(b)};
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
@@ -270,12 +348,15 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  say('MP4 final video ban raha hai… tab band mat karo');
  eprog(28,'Video taiyaar kar raha hai…','Chosen caption style apply ho raha hai');
  let ext=(file.name.match(/\.(mp4|mov|webm|mkv|avi|m4v)$/i)||['','.mp4'])[0].toLowerCase()||'.mp4';
- for(let f of['in'+ext,'caps.ass','out.mp4'])try{await ffm.deleteFile(f)}catch{}
+ for(let f of['in'+ext,'caps.ass','sfx.wav','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
  await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
- let code=await ffm.exec(['-y','-i','in'+ext,'-map','0:v:0','-map','0:a?','-vf',
-  'scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30,subtitles=caps.ass',
-  '-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4']);
+ let hasSfx=vfx().sfx!='none';
+ if(hasSfx)await ffm.writeFile('sfx.wav',await makeSfxWav());
+ let code=await ffm.exec(['-y','-i','in'+ext,...(hasSfx?['-i','sfx.wav']:[]),
+  '-map','0:v:0','-map',hasSfx?'1:a':'0:a?','-vf',ffVf(),
+  '-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k',
+  ...(hasSfx?['-shortest']:[]),'-movflags','+faststart','out.mp4']);
  if(code)throw Error('Video nahi bana. Dobara try karo.');
  let data=await ffm.readFile('out.mp4');
  if(!data||data.byteLength<1000)throw Error('Video nahi bana. Dobara try karo.');

@@ -1,13 +1,13 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP — Auto Captions</title>
-<link rel=stylesheet href="styles.css?v=20261222n">
+<link rel=stylesheet href="styles.css?v=20261222o">
 <header><b>✦ Caption<span>MVP</span></b><small>Gemini + Groq captions for reels</small><nav><a href=#>Home</a><button id=gear type=button aria-label=Settings>⚙ Settings</button></nav></header>
 <section id=settings hidden><b>Gemini API key (transcribe + enhance + analyze)</b><small>Your key stays in this browser (localStorage) — never stored on our backend. <a href=https://aistudio.google.com/apikey target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=apikey type=password placeholder="Paste your Gemini API key" autocomplete=off><button id=savekey type=button>Save</button><button id=clearkey class=alt type=button>Remove</button></div><small id=keystate></small><label class=glang>Gemini model <select id=gmodel><option value=gemini-2.5-flash>Gemini 2.5 Flash (current)</option><option value=gemini-3.5-flash-lite>Gemini 3.5 Flash-Lite</option><option value=gemini-2.0-flash>Gemini 2.0 Flash</option><option value=gemini-2.5-pro>Gemini 2.5 Pro</option></select></label><label class=glang>Fallback model <select id=gfallback><option value=gemini-2.5-flash>Gemini 2.5 Flash (current)</option><option value=gemini-3.5-flash-lite>Gemini 3.5 Flash-Lite</option><option value=gemini-2.0-flash>Gemini 2.0 Flash</option><option value=gemini-2.5-pro>Gemini 2.5 Pro</option></select></label><small id=modelstate>High demand / fail par fallback model auto try hoga.</small><b>Groq API key</b><small>For Groq Whisper. Stays in this browser (localStorage), sent only to Groq. <a href=https://console.groq.com/keys target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=groqkey type=password placeholder="Paste your Groq API key" autocomplete=off><button id=savegroq type=button>Save</button><button id=cleargroq class=alt type=button>Remove</button></div><small id=groqstate></small></section>
 <section class=hero><div class=heroL><span class=badge>✦ For reel creators · No sign-up</span><h1>Captions that <span>pop.</span><br>Reels that stop thumbs.</h1><p>Drop a reel, get word-timed captions from Gemini or Groq, style them your way, and export — right here.</p>
 <div class=choose id=choose><i>⬆</i><div><b>Drop your reel here</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small></div><input type=file id=vfile accept="video/*" aria-label="Choose Video"></div>
-<div class=trust><b>No watermark</b><b>23 styles</b><b>.srt caption file</b><b>Final video</b></div></div>
+<div class=trust><b>No watermark</b><b>23 styles</b><b>.srt caption file</b><b>Final video</b><b>Zoom · SFX · Transitions</b></div></div>
 <div class=phone aria-hidden=true><div class=phoneCap><mark>STOP</mark> SCROLLING.<br>THIS REEL TALKS.</div><small>Bold · Karaoke · Neon · Kinetic · Mega · Turbo · Glow + more</small></div></section>
 <main><section class=left id=player hidden><div id=stage class=small><video id=vid controls playsinline></video>
-<button type=button id=drop onclick="document.getElementById('vfile').click()"><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></button><div id=cap class=bold></div><button id=fs title=Fullscreen aria-label=Fullscreen>⛶</button></div>
+<button type=button id=drop onclick="document.getElementById('vfile').click()"><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></button><div id=cap class=bold></div><div id=vfxo></div><button id=fs title=Fullscreen aria-label=Fullscreen>⛶</button></div>
 <div id=tl title="Timeline"><div id=play></div></div><p id=status aria-live=polite>Upload a video to start</p></section>
 <section>
 <details class=card><summary><em>1</em> Transcribe</summary>
@@ -25,8 +25,14 @@
 <label>Position <input type=range id=pos min=4 max=70 value=14></label>
 <label>Text <input type=color id=col value=#ffffff></label>
 <label>Highlight <input type=color id=hl value=#facc15></label></div></details>
-<details class=card><summary><em>3</em> Timeline captions <span id=count></span></summary><input id=q type=search placeholder="Search captions…"><div id=cues><p class=empty>No captions yet — transcribe karo.</p></div><button id=add class=alt>+ Line</button></details>
-<details class=card><summary><em>4</em> Export</summary>
+<details class=card><summary><em>3</em> Video Effects</summary>
+<label class=glang>Auto zoom <select id=zoom><option value=none>None</option><option value=auto selected>Scene Zoom (smooth punch-in)</option><option value=crash>Crash Zoom (fast punch)</option></select></label>
+<label class=glang>Transition <select id=trans><option value=none>None</option><option value=fade selected>Fade</option><option value=flash>Flash</option><option value=slide>Slide</option></select></label>
+<label class=glang>SFX (har caption par) <select id=sfx><option value=none>None</option><option value=pop selected>Pop</option><option value=whoosh>Whoosh</option><option value=click>Click</option><option value=ding>Ding</option></select></label>
+<button id=sfxtest class=alt type=button>🔊 SFX test</button>
+<small>Preview me jo dikhega/sunega, final video me wahi export hoga. SFX original generated — free, commercial use OK.</small></details>
+<details class=card><summary><em>4</em> Timeline captions <span id=count></span></summary><input id=q type=search placeholder="Search captions…"><div id=cues><p class=empty>No captions yet — transcribe karo.</p></div><button id=add class=alt>+ Line</button></details>
+<details class=card><summary><em>5</em> Export</summary>
 <h4 class=sub>Caption file — .srt</h4>
 <button id=srt>⬇ Download captions (.srt)</button>
 <h4 class=sub>Final video</h4>
@@ -42,9 +48,10 @@
 <div class=feat><em>✦</em><h3>Gemini enhance + analyze</h3><p>Transcript enhance — spelling, punctuation, clean — plus hook, fillers, silences, tip.</p></div>
 <div class=feat><em>✦</em><h3>Gemini / Groq transcribe</h3><p>Default Gemini, dropdown me Groq — natural language, translate nahi, word timestamps.</p></div>
 <div class=feat><em>✦</em><h3>23 caption templates</h3><p>Bold, Karaoke, Minimal, Boxed, Neon, Kinetic, Mega, Turbo, Glow, Editorial, Phantom, Chroma, Filament + Top 10: X-Ray, Beast, Color Pop, Pop Snap, Block Drop, Blur Slide, Lumen, Halation, Voltage, Hero — effects: pop, bounce, blur, slide, glow, shake, fade.</p></div>
+<div class=feat><em>✦</em><h3>Video effects</h3><p>Auto Scene Zoom / Crash Zoom, Fade / Flash / Slide transitions, Pop / Whoosh / Click / Ding SFX — preview = export.</p></div>
 <div class=feat><em>✦</em><h3>Timeline editor</h3><p>Click a cue to seek, search lines, edit text and timing.</p></div>
 <div class=feat><em>✦</em><h3>Export</h3><p>Caption file .srt, aur ek button se final video.</p></div>
 </div></section>
 <div id=bar><b>Export</b><button onclick="srt.click()">⬇ .srt</button><button onclick="final.click()">⬇ Final video</button></div>
-<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222n · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
-<script src="script.js?v=20261222n"></script>
+<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222o · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
+<script src="script.js?v=20261222o"></script>

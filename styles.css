@@ -211,3 +211,9 @@ details.card>summary::after{content:'▾';margin-left:auto;color:#fbbf24;transit
 details.card[open]>summary::after{transform:rotate(180deg)}
 details.card>summary em{font-style:normal;background:#f97316;color:#fff;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:13px;flex:none}
 details.card:not([open]){padding-top:14px;padding-bottom:14px}
+
+/* Video effects preview */
+#vfxo{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#stage video{transform-origin:center;will-change:transform}
+details.card small{display:block;color:#9b9bb4;margin-top:8px;line-height:1.45}
+.glang select:focus-visible,summary:focus-visible,button:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
