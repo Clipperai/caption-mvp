@@ -1,11 +1,11 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
-const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const say=m=>{$('status').textContent=m;$('skel').style.display=/working|transcribing|analyzing|Extracting/.test(m)?'block':'none'},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
 b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';$('stage').classList.remove('small');
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';
 $('burn').disabled=$('mp3').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
@@ -94,3 +94,7 @@ $('mp3').onclick=async()=>{if(!file)return say('Upload video first');
  x.href=URL.createObjectURL(a);x.download=file.name.replace(/\.[^.]+$/,'')+'.webm';x.click();
  say('MP4 to MP3 converter: audio downloaded (.webm opus, Gemini uses same audio)')}
  catch(e){say('Converter: '+e.message)}};
+
+$('fs').onclick=e=>{e.stopPropagation();document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()};
+
+$('q').oninput=e=>document.querySelectorAll('.cue').forEach(d=>d.style.display=d.children[2].value.toLowerCase().includes(e.target.value.toLowerCase())?'':'none');
