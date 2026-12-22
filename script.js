@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),cap=$('cap');let art=null,vid=$('vid');
 // ArtPlayer (MIT) premium player — same native video element flow: captions/timeline/export vid par hi chalte hain
 try{if(window.Artplayer){art=new Artplayer({container:'#art',url:'',theme:'#ff8a00',lang:'en',volume:1,muted:false,autoplay:false,pip:true,screenshot:false,setting:true,playbackRate:false,aspectRatio:false,fullscreen:false,fullscreenWeb:false,miniProgressBar:true,mutex:true,backdrop:true,playsinline:true,airplay:false,hotkey:false,fastForward:true,autoOrientation:true});vid.remove();vid=art.video;vid.id='vid';$('player').classList.add('art-on')}}catch(e){art=null}
 // Caption/effect defaults — alag sections nahi, sab timeline toolbar se add hota hai
-const cfg={size:30,pos:14,x:0,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
+const cfg={size:30,pos:14,x:0,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop',voice:0};
 try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v});let px=+localStorage.getItem('cap_posx'),py=+localStorage.getItem('cap_posy');if(isFinite(px))cfg.x=Math.max(-35,Math.min(35,px));if(isFinite(py)&&py)cfg.pos=Math.max(2,Math.min(85,py))}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1,aiBeats=null;
 const shortErr=e=>{let m=String(e&&e.message||e||'');
  if(/high demand|overload|unavailable|quota|rate.?limit|429|503|resource_exhausted/i.test(m))return 'Model limit hit. Try again later.';
@@ -132,6 +132,7 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
  let lc=track('💬 Captions','tc');
  cues.forEach((c,i)=>clip(lc,c[0],c[1]-c[0],c[2],'capclip',{type:'cue',i},nt=>{let w=c[1]-c[0];c[0]=nt;c[1]=nt+w}));
  let le=track('✨ Effects','te'),ls=track('🔊 SFX','ts');
+ if(cfg.voice){let lv2=track('🎙 Voice','tv2');cues.forEach(c=>clip(lv2,c[0],c[1]-c[0],'🎙 '+c[2],'voiceclip',null,null))}
  bs.forEach(b=>{let mf=manual.some(m=>m.kind=='effect'&&Math.abs(m.t-b.t)<.05),ms=manual.some(m=>m.kind=='sfx'&&Math.abs(m.t-b.t)<.05);
   if(b.zoom&&!mf)clip(le,b.t,1.1,(b.zoom=='crash'?'⚡ Crash zoom':'🔍 Auto zoom')+(b.why?' · AI':' · auto'),'fxclip',null,null);
   if(b.tr&&!mf)clip(le,b.t,.5,'🎬 '+b.tr+(b.why?' · AI':' · auto'),'trclip',null,null);
@@ -236,7 +237,7 @@ vid.addEventListener('pause',()=>{cancelAnimationFrame(vfxRaf);vid.style.transfo
 vid.addEventListener('seeked',()=>{lastT=vid.currentTime;if(vid.paused)vfxFrame()});
 
 $('add').onclick=()=>addClip('caption');
-vid.ontimeupdate=()=>{let t=vid.currentTime,st=styleAt(t);if(cap.className!=st){cap.className=st;style();lastCap=''}i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
+vid.ontimeupdate=()=>{let t=vid.currentTime;if(window.voiceTick)voiceTick(t);st=styleAt(t);if(cap.className!=st){cap.className=st;style();lastCap=''}i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
 [...document.querySelectorAll('#tl .clip.capclip')].forEach((e,j)=>e.classList.toggle('on',j==i));
 if(vid.duration&&$('play'))$('play').style.left='calc(var(--tlabel) + (100% - var(--tlabel)) * '+t/vid.duration+')';let tt=$('tltime');if(tt&&vid.duration)tt.textContent=t.toFixed(1)+'s / '+vid.duration.toFixed(1)+'s';
@@ -535,9 +536,23 @@ const ffVf=()=>{let bs=beats(),zb=bs.filter(b=>b.zoom),tb=bs.filter(b=>b.tr),vf,
  if(sb.length){let cx=ffPiece(sb,a=>`36+58*max(0,1-(T-${a})/0.28)`,'36').replace(/T/g,'t');
   vf+=`,pad=${EW+72}:${EH}:36:0:black,crop=${EW}:${EH}:x='${cx}':y=0`}
  return vf+',subtitles=caps.ass'};
+const geminiVoiceBuf=async(off)=>{let key=store.get();if(!key||!cues.length)return null;
+ let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',{method:'POST',
+  headers:{'content-type':'application/json','x-goog-api-key':key},
+  body:JSON.stringify({contents:[{parts:[{text:'Say clearly: '+cues.map(c=>c[2]).join('. ')}]}],
+   generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+ if(!r.ok)throw Error('TTS '+r.status);let j=await r.json();
+ let b64=j.candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData?.data;if(!b64)throw Error('TTS khaali');
+ let bin=atob(b64),n=bin.length/2,buf=off.createBuffer(1,n,24000),d=buf.getChannelData(0);
+ for(let i=0;i<n;i++){let v=bin.charCodeAt(i*2)|(bin.charCodeAt(i*2+1)<<8);d[i]=(v>32767?v-65536:v)/32768}return buf};
 const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),SR=22050,
  off=new OfflineAudioContext(1,Math.ceil(SR*dur),SR); // sirf SFX track, mono — original audio ffmpeg amix karega
  beats().forEach(b=>{if(b.sfx)playSfx(b.sfx,off,off.destination,b.t+.01)});
+ if(cfg.voice){try{let vb=await geminiVoiceBuf(off);
+   if(vb){let src=off.createBufferSource();src.buffer=vb;let g=off.createGain();g.gain.value=.9;
+    src.connect(g);g.connect(off.destination);src.start(cues[0]?cues[0][0]:0);say('🎙 Voice export me mix ho raha hai (Gemini TTS)')}
+   else say('🎙 Voice preview me hai — export voice ke liye Settings me Gemini key chahiye')}
+  catch(e){console.warn('voice TTS fail',e);say('🎙 Voice export nahi hua — video bina voiceover banega, preview voice on hai')}}
  let r=await off.startRendering(),n=r.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),
  ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
@@ -580,7 +595,7 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  for(let f of['in'+ext,'caps.ass','sfx.wav','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
  await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
- let hasSfx=beats().some(b=>b.sfx);
+ let hasSfx=beats().some(b=>b.sfx)||cfg.voice;
  if(hasSfx)await ffm.writeFile('sfx.wav',await makeSfxWav());
  let vf=ffVf(),args=['-y','-i','in'+ext,...(hasSfx?['-i','sfx.wav']:[])];
  if(hasSfx)args.push('-filter_complex',`[0:v]${vf}[v];[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0[a]`,
@@ -877,7 +892,13 @@ const applyAgentPlan=p=>{let done=[];if(!p||typeof p!='object')return done;
   manual.push({t:0,kind:'effect',val:p.effect,full:1});done.push('✦ Effect: '+p.effect+' zoom')}
  if(['fade','flash','slide'].includes(p.effect)){cfg.trans=p.effect;manual=manual.filter(m=>m.kind!='effect');
   manual.push({t:0,kind:'effect',val:p.effect,full:1});done.push('🎬 Transition: '+p.effect)}
- if(['pop','whoosh','click','ding','none'].includes(p.sfx)){cfg.sfx=p.sfx;done.push('♪ SFX: '+p.sfx)}
+ if(['pop','whoosh','click','ding','none'].includes(p.sfx)){cfg.sfx=p.sfx;
+  manual=manual.filter(m=>m.kind!='sfx');
+  if(p.sfx!='none'){let ts=cues.length?beats().map(b=>b.t):[vid.currentTime||0];
+   if(!ts.length)ts=[cues[0][0]];
+   ts.slice(0,24).forEach(t=>manual.push({t,kind:'sfx',val:p.sfx}));
+   try{sfxCtx??=new AudioContext();sfxCtx.resume();playSfx(p.sfx,sfxCtx)}catch{}}
+  done.push('♪ SFX: '+p.sfx+(p.sfx=='none'?' (timeline se hataya)':' — '+manual.filter(m=>m.kind=='sfx').length+' clips timeline par, preview me suno, export me mix hoga'))}
  ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
  if(['pop','bounce','blur','blurslide','slide','glow','shake','fade','auto','none'].includes(p.fx)){cfg.fx=p.fx;done.push('💬 Caption effect: '+p.fx)}
  let col=agHex(p.color);if(col){cfg.col=col;done.push('🎨 Caption color: '+col)}
@@ -891,6 +912,8 @@ const applyAgentPlan=p=>{let done=[];if(!p||typeof p!='object')return done;
  if(sz==null&&isFinite(+p.size)&&p.size!=null&&p.size!=='')sz=Math.max(16,Math.min(48,+p.size));
  if(sz!=null){cfg.size=sz;done.push('🔠 Size: '+sz)}
  if(pos!=null||x!=null)capPosSave();
+ if(p.voice=='on'||p.voice===1||p.voice===true){cfg.voice=1;done.push(cues.length?'🎙 Voice dala — '+cues.length+' voice clips timeline par, play karne par caption bolega':'🎙 Voice on — transcribe ke baad play par caption bolega')}
+ if(p.voice=='off'||p.voice===0){cfg.voice=0;try{speechSynthesis.cancel()}catch{}done.push('🎙 Voice band')}
  let w=+p.words;
  if(w>=1&&w<=8){cfg.wps=w;let el=$('tlwps');if(el)el.value=String(w);done.push('🔤 Words on screen: '+w);
   if(words.length||cues.length)regroup()}
@@ -917,6 +940,14 @@ const agLocalParse=q=>{let s=' '+q.toLowerCase()+' ',p={};
  else if(/enhance|clean karo|theek karo/.test(s))p.action='enhance';
  else if(/\.srt|srt/.test(s))p.action='srt';
  else if(/download|export|final video/.test(s))p.action='export';
+ if(!p.sfx&&/sfx|sound effect|sound dal|awaaz dal|awaz dal/.test(s)&&!/band|off|hata/.test(s))p.sfx='pop';
+ if(!p.effect&&/effect dal|effects dal|effect lagao|zoom dal/.test(s))p.effect='crash';
+ if(!p.effect&&/transition/.test(s))p.effect='fade';
+ if(!p.template&&/template dal|template lagao|style dal|style lagao/.test(s))p.template='editorial';
+ if(/voice|voiceover|voice over|bolna|narration|dub/.test(s))p.voice=/band|off|hata|nahi/.test(s)?'off':'on';
+ if(/viral|energetic|dhamaka/.test(s)){p.template??='beast';p.effect??='crash';p.sfx??='pop';p.words??=2}
+ if(/clean|minimal|simple|saaf/.test(s)){p.template??='minimal';p.effect??='fade'}
+ if(/pro |professional|premium/.test(s)){p.template??='editorial';p.effect??='punch';p.sfx??='whoosh'}
  return p};
 const agRunAction=a=>{
  if(a=='oneclick'){if(!file)return '⚠ Pehle video upload karo, phir One Click chalega.';$('oneclick').click();return '▶ One Click AI Edit chala diya — snake game khelo wait me 🐍'}
@@ -933,12 +964,20 @@ const agAsk=async q=>{let key=store.get(),plan=null,via='local';
 Current state: template=${cur}, wordsOnScreen=${cfg.wps}, captionPosition=${cfg.pos>60?'top':cfg.pos>25?'center':'bottom'}, captions=${cues.length} lines, video=${file?file.name+' '+Math.round(vid.duration||0)+'s':'not uploaded'}.
 Transcript start: ${cues.slice(0,8).map(c=>c[2]).join(' ').slice(0,400)||'none yet'}
 Pick ONLY from allowed values, omit fields user did not ask for. If user asks a vibe (e.g. viral, pro, clean, energetic), choose fitting template/effect/sfx/words/position yourself.
-Return ONLY JSON {"reply":"1 short Hinglish line, kya kiya","template":"${Object.keys(CAPSTYLES).join('|')}","effect":"crash|punch|auto|fade|flash|slide","sfx":"pop|whoosh|click|ding|none","fx":"pop|bounce|blur|blurslide|slide|glow|shake|fade|auto","words":1-8,"position":"top|center|bottom","align":"left|center|right","size":"small|medium|big","color":"#rrggbb or color name","highlight":"#rrggbb or color name","action":"oneclick|transcribe|enhance|export|srt|none"}`;
+Return ONLY JSON {"reply":"1 short Hinglish line, kya kiya","template":"${Object.keys(CAPSTYLES).join('|')}","effect":"crash|punch|auto|fade|flash|slide","sfx":"pop|whoosh|click|ding|none","fx":"pop|bounce|blur|blurslide|slide|glow|shake|fade|auto","words":1-8,"position":"top|center|bottom","align":"left|center|right","size":"small|medium|big","color":"#rrggbb or color name","highlight":"#rrggbb or color name","voice":"on|off","action":"oneclick|transcribe|enhance|export|srt|none"}`;
    plan=await geminiDirect(key,{prompt});via='Gemini'}catch(e){console.warn('Agent Gemini fail, local fallback:',e);plan=null}}
- if(!plan)plan=agLocalParse(q);
+ plan={...(plan||{}),...agLocalParse(q)}; // explicit command hamesha jeetega, Gemini sirf vibe/reply bharega
  let done=applyAgentPlan(plan),act=agRunAction(plan.action);
  if(!done.length&&!act)return 'Samajh nahi aaya 🤔 Aise bolo: “Neon template, crash zoom, pop, 2 words, caption upar” ya “One Click chalao”.'+(key?'':' (Gemini key Settings me add karoge to main vibe bhi samjhunga.)');
- return [(plan.reply&&via=='Gemini')?plan.reply:'Ho gaya ✅',...done,act].filter(Boolean).join('\n')};
+ let ver=[];if(plan.sfx&&plan.sfx!='none')ver.push('✓ Verify: SFX track par '+manual.filter(m=>m.kind=='sfx').length+' clips');
+ if(plan.template)ver.push('✓ Verify: template '+styleAt(vid.currentTime||0)+' full timeline');
+ if(plan.voice=='on')ver.push('✓ Verify: voice '+(cfg.voice?'on':'off')+', '+cues.length+' caption lines');
+ return [(plan.reply&&via=='Gemini'&&done.length)?plan.reply:'Ho gaya ✅',...done,...ver,act].filter(Boolean).join('\n')};
+let voiceLast=-1;window.voiceTick=t=>{if(!cfg.voice||vid.paused||!('speechSynthesis' in window))return;
+ let i=cues.findIndex(c=>t>=c[0]&&t<c[1]);if(i<0||i==voiceLast)return;voiceLast=i;
+ try{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(cues[i][2]);u.rate=1.05;u.lang=/[\u0900-\u097F]/.test(cues[i][2])?'hi-IN':'en-IN';speechSynthesis.speak(u)}catch{}};
+vid.addEventListener('pause',()=>{voiceLast=-1;try{speechSynthesis.cancel()}catch{}});
+vid.addEventListener('seeked',()=>voiceLast=-1);
 $('agentbtn').onclick=()=>{let a=$('agent'),open=a.hidden;a.hidden=!open;
  $('agentbtn').setAttribute('aria-expanded',open);if(open)$('agentin').focus()};
 $('agentclose').onclick=()=>{$('agent').hidden=true;$('agentbtn').setAttribute('aria-expanded',false);$('agentbtn').focus()};
