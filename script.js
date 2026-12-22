@@ -66,15 +66,26 @@ words=[];regroup();say(cues.length+' imported')};
 const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));
 a.download=n;a.click()};
 $('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
-const burnWebM=async()=>{let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
+const burnWebM=()=>new Promise(async(res,rej)=>{try{
+let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
 let x=cv.getContext('2d'),s=cv.captureStream(30);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
-let mr=new MediaRecorder(s),ch=[];mr.ondataavailable=e=>ch.push(e.data);
-mr.onstop=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));
-a.download='captioned.webm';a.click();$('prog').textContent='Done'};
-vid.currentTime=0;await vid.play();mr.start(250);
-(function draw(){if(vid.ended)return mr.stop();
-let k=Math.max(720/vid.videoWidth,1280/vid.videoHeight),w=vid.videoWidth*k,h=vid.videoHeight*k;
+let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+if(!mime)return rej(Error('is browser me video record support nahi hai'));
+let mr=new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:6e6}),ch=[],done=false;
+const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/webm'});
+ if(blob.size<1000)return rej(Error('WebM file khaali bani — video dobara try karo'));
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captioned.webm';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ $('prog').textContent='✅ Downloaded captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB)';
+ say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
+mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=finish;
+mr.onerror=()=>rej(Error('WebM recording ruk gayi'));
+vid.pause();vid.currentTime=0;
+await new Promise(r=>{vid.onseeked=r;setTimeout(r,800)});
+await vid.play();mr.start(250);
+(function draw(){if(vid.ended||vid.paused&&vid.currentTime>=(vid.duration||0)-.1){if(mr.state!='inactive')mr.stop();return}
+let k=Math.max(720/(vid.videoWidth||720),1280/(vid.videoHeight||1280)),w=(vid.videoWidth||720)*k,h=(vid.videoHeight||1280)*k;
 x.fillStyle='#000';x.fillRect(0,0,720,1280);x.drawImage(vid,(720-w)/2,(1280-h)/2,w,h);
 let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
 if(c){x.font=`800 ${$('size').value*1.6}px system-ui`;x.textAlign='center';
@@ -82,7 +93,8 @@ x.shadowColor='#000';x.shadowBlur=12;x.fillStyle=$('col').value;
 let line='',y=1280*(1-$('pos').value/100);
 c[2].split(/\s+/).forEach(w=>{x.measureText(line+' '+w).width>620?(x.fillText(line,360,y),y+=58,line=w):line=line?line+' '+w:w});
 x.fillText(line,360,y)}
-$('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationFrame(draw)})()};
+$('prog').textContent='WebM final video ban raha hai… '+(vid.duration?Math.min(100,vid.currentTime/vid.duration*100|0):0)+'%';
+requestAnimationFrame(draw)})()}catch(e){rej(e)}});
 
 const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
  for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(bin)};
@@ -156,29 +168,43 @@ return `Dialogue: 0,${at(c[0])},${at(c[1])},Cap,,0,0,0,,`+w.map(x=>`{\\kf${kf}}$
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
 let ffm,fflog='';
-$('final').onclick=async()=>{if(!file)return say('Upload video first');
-if(!cues.length)return say('No captions yet — pehle transcribe karo');
-$('final').disabled=true;
-try{if(!ffm){say('FFmpeg loading (~31MB first time)…');
+$('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
+if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
+$('final').disabled=true;fflog='';
+try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait karo');
+ $('prog').textContent='Loading…';
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
  ffm=new FFmpegWASM.FFmpeg();
- ffm.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-2000));
- ffm.on('progress',({progress})=>$('prog').textContent='FFmpeg '+(progress*100|0)+'%');
- let base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd',tb=FFmpegUtil.toBlobURL;
- await ffm.load({coreURL:await tb(base+'/ffmpeg-core.js','text/javascript'),
-  wasmURL:await tb(base+'/ffmpeg-core.wasm','application/wasm')})}
- say('FFmpeg burn-in working… slow, keep tab open');
- let ext=(file.name.match(/\.\w+$/)||['.mp4'])[0].toLowerCase();
+ ffm.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-3000));
+ ffm.on('progress',({progress})=>{if(progress>=0&&progress<=1)$('prog').textContent='MP4 ban raha hai… '+(progress*100|0)+'%'});
+ let tb=FFmpegUtil.toBlobURL,core='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ // Root fix: classWorkerURL bina worker GitHub Pages origin se 404 hota tha -> MP4 hamesha fail
+ await ffm.load({classWorkerURL:await tb('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
+  coreURL:await tb(core+'/ffmpeg-core.js','text/javascript'),
+  wasmURL:await tb(core+'/ffmpeg-core.wasm','application/wasm')})}
+ say('MP4 final video ban raha hai… tab band mat karo');
+ let ext=(file.name.match(/\.(mp4|mov|webm|mkv|avi|m4v)$/i)||['','.mp4'])[0].toLowerCase()||'.mp4';
+ for(let f of['in'+ext,'caps.ass','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
  await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
- let code=await ffm.exec(['-i','in'+ext,'-vf','subtitles=caps.ass','-c:v','libx264',
-  '-preset','veryfast','-crf','23','-c:a','aac','-movflags','+faststart','out.mp4']);
- if(code)throw Error('ffmpeg exit '+code+': '+fflog.split('\n').slice(-3).join(' '));
- let data=await ffm.readFile('out.mp4'),a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));
- a.download='captioned.mp4';a.click();$('prog').textContent='Done';say('FFmpeg MP4 done')}
-catch(e){say('MP4 fail — WebM final video bana raha hai…');try{await burnWebM()}catch(e2){say('Final video fail: '+e2.message)}}
+ let code=await ffm.exec(['-y','-i','in'+ext,'-map','0:v:0','-map','0:a?','-vf',
+  'scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30,subtitles=caps.ass',
+  '-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4']);
+ if(code)throw Error('encode ruk gaya (code '+code+')');
+ let data=await ffm.readFile('out.mp4');
+ if(!data||data.byteLength<1000)throw Error('MP4 file khaali bani');
+ let blob=new Blob([data.buffer],{type:'video/mp4'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='captioned.mp4';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ $('prog').textContent='✅ Downloaded captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)';
+ say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
+catch(e){console.warn('MP4 export:',e,fflog);
+ say('MP4 skip — WebM final video bana raha hai…');
+ $('prog').textContent='WebM final video ban raha hai…';
+ try{await burnWebM()}
+ catch(e2){$('prog').textContent='❌ Final video nahi bana';
+  say('❌ Final video nahi bana: '+e2.message+' — chhoti clip try karo ya .srt caption file download kar lo')}}
 $('final').disabled=false};
 
 

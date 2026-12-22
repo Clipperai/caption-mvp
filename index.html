@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP — Auto Captions</title>
-<link rel=stylesheet href="styles.css?v=20261222d">
+<link rel=stylesheet href="styles.css?v=20261222e">
 <header><b>✦ Caption<span>MVP</span></b><small>Gemini + Groq captions for reels</small><nav><a href=#>Home</a><button id=gear type=button aria-label=Settings>⚙ Settings</button></nav></header>
 <section id=settings hidden><b>Gemini API key (transcribe + enhance + analyze)</b><small>Your key stays in this browser (localStorage) — never stored on our backend. <a href=https://aistudio.google.com/apikey target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=apikey type=password placeholder="Paste your Gemini API key" autocomplete=off><button id=savekey type=button>Save</button><button id=clearkey class=alt type=button>Remove</button></div><small id=keystate></small><b>Groq API key</b><small>For Groq Whisper. Stays in this browser (localStorage), sent only to Groq. <a href=https://console.groq.com/keys target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=groqkey type=password placeholder="Paste your Groq API key" autocomplete=off><button id=savegroq type=button>Save</button><button id=cleargroq class=alt type=button>Remove</button></div><small id=groqstate></small></section>
 <section class=hero><div class=heroL><span class=badge>✦ For reel creators · No sign-up</span><h1>Captions that <span>pop.</span><br>Reels that stop thumbs.</h1><p>Drop a reel, get word-timed captions from Gemini or Groq, style them your way, and export — right here.</p>
@@ -30,7 +30,7 @@
 <button id=srt>⬇ Download captions (.srt)</button>
 <h4 class=sub>Final video</h4>
 <button id=final class=big disabled>⬇ Download final video</button> <span id=prog></span>
-<small>Captions video par burn hokar MP4 banta hai — browser me, pehli baar ~31MB load, long video par slow.</small></div>
+<small>Captions burn hokar final MP4 download hoga. MP4 na bane to WebM milega — message me saaf likha aayega. Pehli baar ~31MB load.</small></div>
 </section></main>
 <section class=sec><h2>Reel in. Captions out.</h2><p>Three moves, no timeline wrestling.</p><div class=grid>
 <div class=feat><em>01</em><h3>1 · Drop the reel</h3><p>Drag in a reel or tap Choose Video. Nothing uploads to our server.</p></div>
@@ -44,5 +44,5 @@
 <div class=feat><em>✦</em><h3>Export</h3><p>Caption file .srt, aur ek button se final video.</p></div>
 </div></section>
 <div id=bar><b>Export</b><button onclick="srt.click()">⬇ .srt</button><button onclick="final.click()">⬇ Final video</button></div>
-<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222d · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
-<script src="script.js?v=20261222d"></script>
+<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini / Groq transcribe + Gemini enhance.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP. v20261222e · All rights reserved. · Videos stay in your browser — no upload to our server.</small></footer>
+<script src="script.js?v=20261222e"></script>
