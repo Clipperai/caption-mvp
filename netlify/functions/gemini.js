@@ -5,7 +5,6 @@ exports.handler=async e=>{
  if(!key)return{statusCode:500,body:JSON.stringify({error:'Set GEMINI_API_KEY in Netlify env vars'})};
  let{data,mime,text}=JSON.parse(e.body||'{}');
  if(!data&&!text)return{statusCode:400,body:JSON.stringify({error:'Send video or transcript'})};
- if(data&&data.length>20e6)return{statusCode:413,body:JSON.stringify({error:'Video too big, max ~15MB'})};
  const prompt=`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Transcribe speech with accurate timings (Hinglish as spoken), short caption lines max 5 words.${text?' Transcript: '+text:''}`;
  const parts=[{text:prompt}];if(data)parts.push({inline_data:{mime_type:mime||'video/mp4',data}});

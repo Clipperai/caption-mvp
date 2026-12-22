@@ -56,11 +56,23 @@ c[2].split(/\s+/).forEach(w=>{x.measureText(line+' '+w).width>620?(x.fillText(li
 x.fillText(line,360,y)}
 $('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationFrame(draw)})()};
 
+const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
+ for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(bin)};
+let actx,asrc;
+const audioOnly=()=>new Promise((res,rej)=>{ // ponytail: 32kbps opus, ~240KB/min, no size limit needed
+ try{actx??=new AudioContext();asrc??=actx.createMediaElementSource(vid);
+  let dst=actx.createMediaStreamDestination();asrc.disconnect();asrc.connect(dst);
+  let mr=new MediaRecorder(dst.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:32000}),ch=[];
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=()=>{let b=new Blob(ch,{type:'audio/webm'});b.size>1000?res(b):rej(Error('no audio'))};
+  mr.onerror=rej;vid.currentTime=0;vid.playbackRate=1;
+  vid.onended=()=>mr.state!='inactive'&&mr.stop();
+  actx.resume();vid.play().then(()=>mr.start(250)).catch(rej);
+  say('Extracting audio… plays once, realtime')}catch(e){rej(e)}});
 $('gem').onclick=async()=>{let body={};
- if(file){if(file.size>15e6)return say('Gemini: video >15MB, trim/compress first');
-  say('Gemini working…');let b=await file.arrayBuffer(),u=new Uint8Array(b),bin='';
-  for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));
-  body={data:btoa(bin),mime:file.type||'video/mp4'}}
+ if(file){say('Gemini working…');
+  try{let a=await audioOnly();body={data:await b64(a),mime:'audio/webm'};say('Gemini transcribing audio…')}
+  catch{body={data:await b64(file),mime:file.type||'video/mp4'}}}
  else if($('tx').value.trim()){say('Gemini analyzing…');body={text:$('tx').value}}
  else return say('Upload video or paste transcript first');
  try{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
