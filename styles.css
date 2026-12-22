@@ -13,7 +13,7 @@ video{width:100%;height:100%;object-fit:cover}
 #drop b{font-size:14px;display:block}#drop small{color:#a9a9c2;display:block;margin-top:3px;font-size:11px}
 #cap{position:absolute;left:6%;right:6%;bottom:14%;text-align:center;font-weight:800;line-height:1.25;text-shadow:0 2px 10px #000;pointer-events:none}
 .bold{text-transform:uppercase}.boxed span{background:#000c;padding:2px 8px;border-radius:8px}
-.neon{color:#ffd166;text-shadow:0 0 14px #ffd166}.minimal{font-weight:600}
+.neon{color:#ffd166;text-shadow:0 0 14px var(--hl,#ffd166)}.minimal{font-weight:600}
 #tl{position:relative;height:34px;margin-top:12px;background:#12121e;border:1px solid #26263a;border-radius:10px;overflow:hidden}
 #tl i{position:absolute;top:6px;height:22px;background:linear-gradient(90deg,#e8490f,#ff8a00);border-radius:6px;cursor:pointer;min-width:4px;opacity:.85}
 #tl i.on{opacity:1;outline:2px solid #facc15}#play{position:absolute;top:0;bottom:0;width:2px;background:#facc15;left:0;z-index:2}
@@ -420,3 +420,11 @@ body.editing .ocmenu{max-width:720px}
 #cap{margin-bottom:32px}
 #pbar,#tl{max-width:360px;margin-left:auto;margin-right:auto}
 @media(max-width:820px){#stage.small{width:min(210px,60vw,calc(50vh*9/16));max-height:50vh}}
+
+/* PDF 5 ready templates */
+.boldyellow,.hormozi{text-transform:uppercase;font-weight:900;-webkit-text-stroke:.09em #000}
+.hormozi span.on{font-size:1.15em}
+.ready5{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ready5 b{color:#ffb020;font-size:12px}
+.tlbar .ready5 button{color:var(--rc);font-weight:800;text-shadow:0 1px 6px #000}
+.tlbar .ready5 button.on{border-color:var(--rh);box-shadow:0 0 0 2px var(--rh)}

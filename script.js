@@ -30,7 +30,7 @@ t.querySelector('button').onclick=()=>{clearTimeout(t._h);t.className=k;t._m=''}
 clearTimeout(t._h);t._h=setTimeout(()=>{t.className=k;t._m=''},3500)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const style=()=>{let z=cfg.size;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${cfg.pos}%;left:calc(6% + ${cfg.x}%);right:calc(6% - ${cfg.x}%);color:${cfg.col};--hl:${cfg.hl}`;cap.dataset.fx=capSpec().fx||'none'};
 // Ek hi spec preview + ASS (MP4) + canvas (WebM): style, size, colors, highlight sab same
-const CAPSTYLES={bold:{upper:1,fx:'pop'},karaoke:{fx:'glow'},minimal:{weight:600,fx:'fade'},boxed:{block:1,fx:'slide'},neon:{fx:'glow'},
+const CAPSTYLES={boldyellow:{upper:1,weight:900,stroke:.08,fx:'pop'},hormozi:{upper:1,weight:900,stroke:.1,activeScale:1.15,fx:'pop'},bold:{upper:1,fx:'pop'},karaoke:{fx:'glow'},minimal:{weight:600,fx:'fade'},boxed:{block:1,fx:'slide'},neon:{fx:'glow'},
 kinetic:{upper:1,activeScale:1.18,fx:'pop'},mega:{upper:1,weight:900,stroke:.1,fx:'bounce'},turbo:{upper:1,italic:1,fx:'slide'},
 glow:{glow:1,fx:'glow'},editorial:{font:'Georgia,serif',underline:1,fx:'fade'},phantom:{alpha:.45,fx:'blur'},
 chroma:{chroma:1,fx:'shake'},filament:{upper:1,weight:300,spacing:.12,fx:'fade'},
@@ -43,6 +43,20 @@ voltage:{upper:1,italic:1,stroke:.06,fx:'shake'},hero:{upper:1,weight:900,spacin
 const styleAt=t=>{let f=manual.filter(x=>x.kind=='style'&&x.full).at(-1);if(f)return f.val;let m=manual.filter(x=>x.kind=='style'&&x.t<=t+.001).sort((a,b)=>b.t-a.t)[0];return m?m.val:(cap.dataset.base||cap.className||'bold')};
 const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:cfg.size*720/260,weight:800,
 font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,x:cfg.x,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
+// PDF 5 ready templates: ek click = style+color+highlight+size+words+position, poori timeline, preview=export
+const READY5={boldyellow:{label:'Bold Yellow',col:'#facc15',hl:'#ffffff',size:34,wps:3,pos:14},
+hormozi:{label:'Hormozi',col:'#ffffff',hl:'#facc15',size:34,wps:3,pos:28},
+minimal:{label:'Minimal',col:'#ffffff',hl:'#facc15',size:26,wps:5,pos:14},
+neon:{label:'Neon',col:'#a5f3fc',hl:'#22d3ee',size:32,wps:3,pos:14},
+karaoke:{label:'Karaoke',col:'#ffffff',hl:'#ec4899',size:32,wps:3,pos:14}};
+const applyReady=(key,quiet)=>{let p=READY5[key];if(!p)return false;
+ Object.assign(cfg,{col:p.col,hl:p.hl,size:p.size,wps:p.wps,pos:p.pos,x:0,fx:'auto',ready:key});capPosSave();
+ manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:key,full:1});
+ cap.dataset.base=key;cap.className=key;lastCap='';
+ let sel=$('tlstyle');if(sel)sel.value=key;let w=$('tlwps');if(w)w.value=String(p.wps);
+ document.querySelectorAll('[data-ready]').forEach(b=>{let on=b.dataset.ready==key;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+ if(cues.length||words.length)regroup();else render();
+ style();if(!quiet)say('✅ '+p.label+' ready template poori timeline par laga — preview = export');return true};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec(styleAt(c[0])).upper?w.map(x=>x.toUpperCase()):w};
 const cueWordTimes=(c,w)=>{let real=words.filter(x=>x[0]>=c[0]-.05&&x[0]<c[1]);return real.length==w.length?real.map(x=>[Math.max(c[0],x[0]),Math.min(c[1],Math.max(x[1],x[0]+.05))]):w.map((_,i)=>[c[0]+i*(c[1]-c[0])/w.length,c[0]+(i+1)*(c[1]-c[0])/w.length])};
 const activeWord=(c,t,w)=>{let ts=cueWordTimes(c,w),k=ts.findIndex(x=>t>=x[0]&&t<x[1]);return k<0?(t<c[0]?0:w.length-1):k};
@@ -73,7 +87,7 @@ let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];manual=[];aiBeats=null;selClip=null;cues=[];cap.innerHTML='';$('analysis').hidden=true;$('q').value='';render();
- $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
+ $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Hormozi → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);if(art&&art.switchUrl)art.switchUrl(objUrl).then(()=>vid.pause()).catch(()=>{vid.src=objUrl;vid.load()});else{vid.src=objUrl;vid.load()}}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
@@ -100,10 +114,12 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
   <select id=tlstyle aria-label="Caption template">${Object.keys(CAPSTYLES).map(k=>`<option ${k=='editorial'?'selected':''}>${k}</option>`).join('')}</select><button type=button data-add=style>+ Template</button>
   <select id=tleffect aria-label="Video effect"><option value=auto>Auto zoom</option><option value=crash>Crash zoom</option><option value=punch>Punch zoom</option><option value=fade>Fade</option><option value=flash>Flash</option><option value=slide>Slide</option></select><button type=button data-add=effect>+ Effect</button>
   <select id=tlsfx aria-label="SFX"><option>pop</option><option>whoosh</option><option>click</option><option>ding</option></select><button type=button data-add=sfx>+ SFX</button>
-  <button type=button id=tldel>🗑 Delete</button><label>Words <select id=tlwps aria-label="Words on screen">${[1,2,3,4,5,6,8].map(n=>`<option ${n==cfg.wps?'selected':''}>${n}</option>`).join('')}</select></label><label>Zoom <input id=tlzoom type=range min=1 max=6 step=.5 value=1 aria-label="Timeline zoom"></label></div>
+  <button type=button id=tldel>🗑 Delete</button><label>Words <select id=tlwps aria-label="Words on screen">${[1,2,3,4,5,6,8].map(n=>`<option ${n==cfg.wps?'selected':''}>${n}</option>`).join('')}</select></label><label>Zoom <input id=tlzoom type=range min=1 max=6 step=.5 value=1 aria-label="Timeline zoom"></label>
+  <span class=ready5 role=group aria-label="Ready templates — ek click apply"><b>Ready:</b>${Object.entries(READY5).map(([k,p])=>`<button type=button data-ready=${k} style="--rc:${p.col};--rh:${p.hl}" aria-pressed=${cfg.ready==k} class=${cfg.ready==k?'on':''} title="${p.label} — ek click, poori timeline">${p.label}</button>`).join('')}</span></div>
   <div class=tlscroll><div class=tlinner><div class=tlruler></div><div class=tllanes><div id=play></div></div></div></div>
   <small class=tlhint>Caption / Template / Effect = poori timeline · SFX = playhead par · clip drag = move</small>`;
   box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addClip(b.dataset.add));
+  box.querySelectorAll('[data-ready]').forEach(b=>b.onclick=()=>applyReady(b.dataset.ready));
   box.querySelector('#tldel').onclick=delClip;
   box.querySelector('#tlzoom').oninput=e=>{tlZoom=+e.target.value;tl()};
   box.querySelector('#tlwps').onchange=e=>{cfg.wps=+e.target.value;regroup()};
@@ -154,7 +170,7 @@ const addClip=kind=>{let t=vid.currentTime||0;
   render();return say('✅ SFX playhead par add — '+t.toFixed(1)+'s')}
  // Template / Effect = poori timeline (purana full hata kar naya full)
  manual=manual.filter(m=>m.kind!=kind);
- if(kind=='style'){cap.dataset.base=val;cap.className=val;lastCap=''}
+ if(kind=='style'){cfg.ready='';document.querySelectorAll('[data-ready]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed',false)});cap.dataset.base=val;cap.className=val;lastCap=''}
  else if(val=='fade'||val=='flash'||val=='slide')cfg.trans=val;else cfg.zoom=val;
  manual.push({t:0,kind,val,full:1});selClip={type:'manual',i:manual.length-1};
  render();style();say('✅ '+(kind=='style'?'Template':'Effect')+' poori timeline par laga — '+val)};
@@ -795,7 +811,7 @@ $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
 
 // One Click AI Edit: live checklist, har step ek-ek tick
 let ocTimer;
-const OCSTEPS=['Transcribing…','Enhancing transcription…','Caption template lag raha hai — Editorial','Gemini edit plan — pauses + frames dekh raha hai…','Timeline captions ready kar rahe hain…','Exporting final video…','Ready to download'];
+const OCSTEPS=['Transcribing…','Enhancing transcription…','Caption template lag raha hai — Hormozi ready template','Gemini edit plan — pauses + frames dekh raha hai…','Timeline captions ready kar rahe hain…','Exporting final video…','Ready to download'];
 const ocRender=()=>{$('ocsteps').innerHTML=OCSTEPS.map((t,i)=>'<li data-i='+i+'><i>○</i><span>'+(i+1)+'/7 '+t+'</span></li>').join('')};
 const ocStep=(i,state)=>{let li=$('ocsteps').children[i];if(!li)return;li.className=state;
  li.querySelector('i').textContent=state=='done'?'✓':state=='err'?'✕':state=='skip'?'◌':'';
@@ -854,8 +870,8 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   let enh=store.get()?await enhanceFlow():false;
   ocStep(1,enh?'done':'skip');
   ocStep(2,'active');ocProg(72);
-  cap.dataset.base='editorial';cap.className='editorial';lastCap='';manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:'editorial',full:1});
-  style();await ocPause(450);ocStep(2,'done');
+  applyReady('hormozi',1); // One Click auto: ready template khud lagega
+  await ocPause(450);ocStep(2,'done');
   ocStep(3,'active');ocProg(80);
   cfg.zoom='auto';cfg.trans='fade';cfg.sfx='pop';manual=manual.filter(m=>m.kind!='effect');manual.push({t:0,kind:'effect',val:'auto',full:1});
   ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
@@ -875,7 +891,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(6,fok?'done':'err');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial template + word highlight + default center position — poori timeline',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — real captions poori timeline, '+cues.length+' lines',fok?'✓ Fast export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo',...(ocgScore?['🐍 Snake game score: '+ocgScore]:[])].map(x=>'<li>'+x+'</li>').join('');
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Hormozi ready template + word highlight — poori timeline auto',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — real captions poori timeline, '+cues.length+' lines',fok?'✓ Fast export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo',...(ocgScore?['🐍 Snake game score: '+ocgScore]:[])].map(x=>'<li>'+x+'</li>').join('');
   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
  catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
@@ -886,7 +902,8 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 const AG_COLORS={yellow:'#facc15',peela:'#facc15',white:'#ffffff',safed:'#ffffff',red:'#ef4444',laal:'#ef4444',green:'#22c55e',hara:'#22c55e',blue:'#38bdf8',neela:'#38bdf8',pink:'#ec4899',orange:'#fb923c',purple:'#a855f7',black:'#111111',kala:'#111111'};
 const agHex=v=>typeof v=='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:(AG_COLORS[String(v||'').toLowerCase()]||null);
 const applyAgentPlan=p=>{let done=[];if(!p||typeof p!='object')return done;
- if(CAPSTYLES[p.template]){manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:p.template,full:1});
+ if(READY5[p.template]){applyReady(p.template,1);done.push('🎨 Ready template: '+READY5[p.template].label+' (full timeline)')}
+ else if(CAPSTYLES[p.template]){cfg.ready='';manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:p.template,full:1});
   cap.dataset.base=p.template;cap.className=p.template;lastCap='';let sel=$('tlstyle');if(sel)sel.value=p.template;done.push('🎨 Template: '+p.template+' (full timeline)')}
  if(['crash','punch','auto'].includes(p.effect)){cfg.zoom=p.effect;manual=manual.filter(m=>m.kind!='effect');
   manual.push({t:0,kind:'effect',val:p.effect,full:1});done.push('✦ Effect: '+p.effect+' zoom')}
@@ -920,7 +937,7 @@ const applyAgentPlan=p=>{let done=[];if(!p||typeof p!='object')return done;
  style();render();if(vid.paused&&file)vfxFrame();
  return done};
 const agLocalParse=q=>{let s=' '+q.toLowerCase()+' ',p={};
- let alias={hormozi:'beast','bold yellow':'bold',yellow:'bold',peela:'bold','pop snap':'popsnap','color pop':'colorpop','block drop':'blockdrop','blur slide':'blurslide'};
+ let alias={hormozi:'hormozi','bold yellow':'boldyellow',yellow:'boldyellow',peela:'boldyellow','pop snap':'popsnap','color pop':'colorpop','block drop':'blockdrop','blur slide':'blurslide'};
  for(let k in alias)if(s.includes(k)){p.template=alias[k];break}
  if(!p.template)for(let k in CAPSTYLES)if(s.includes(k)){p.template=k;break}
  if(/crash/.test(s))p.effect='crash';else if(/punch/.test(s))p.effect='punch';
@@ -945,7 +962,7 @@ const agLocalParse=q=>{let s=' '+q.toLowerCase()+' ',p={};
  if(!p.effect&&/transition/.test(s))p.effect='fade';
  if(!p.template&&/template dal|template lagao|style dal|style lagao/.test(s))p.template='editorial';
  if(/voice|voiceover|voice over|bolna|narration|dub/.test(s))p.voice=/band|off|hata|nahi/.test(s)?'off':'on';
- if(/viral|energetic|dhamaka/.test(s)){p.template??='beast';p.effect??='crash';p.sfx??='pop';p.words??=2}
+ if(/viral|energetic|dhamaka/.test(s)){p.template??='hormozi';p.effect??='crash';p.sfx??='pop';p.words??=2}
  if(/clean|minimal|simple|saaf/.test(s)){p.template??='minimal';p.effect??='fade'}
  if(/pro |professional|premium/.test(s)){p.template??='editorial';p.effect??='punch';p.sfx??='whoosh'}
  return p};
