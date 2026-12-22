@@ -109,3 +109,12 @@ main>section:last-child{display:block}
 @keyframes toastpulse{from{transform:scaleX(.25)}to{transform:scaleX(1)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#toast,#toast i,#toast.work b{animation:none;transition:none}}
+/* Groq language + professional progress */
+.glang{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;font-size:13px;color:#cbd5e1}.glang select{flex:1;max-width:320px;padding:9px;border-radius:10px;background:#17172a;color:#fff;border:1px solid #3b3b5c}
+#gprog{margin:10px 0;padding:12px;border:1px solid #f59e0b66;border-radius:14px;background:#17172acc}
+.gprow{display:flex;justify-content:space-between;align-items:center;font-size:13px}.gprow b{color:#fbbf24}#gppct{font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.gptrack{height:10px;margin:8px 0 6px;border-radius:99px;background:#262640;overflow:hidden}
+#gpfill{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#f97316,#22c55e);transition:width .35s ease}
+#gpstep{color:#94a3b8}
+#gprog.done{border-color:#22c55e88}#gprog.done .gprow b{color:#4ade80}
+#gprog.err{border-color:#ef444488}#gprog.err .gprow b{color:#f87171}#gprog.err #gpfill{background:#ef4444}

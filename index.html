@@ -13,6 +13,8 @@
 <div class=card><h3><em>1</em> Gemini captions</h3>
 <button id=gem class=big>✦ Gemini transcribe + analyze</button><p id=status2 aria-live=polite></p>
 <button id=groq class=alt disabled>Groq Whisper — fast, word timestamps (your Groq key)</button>
+<label class=glang>Video ki language <select id=glang><option value=hi selected>Hindi / Hinglish — natural, no translate</option><option value="">Auto detect</option><option value=en>English</option></select></label>
+<div id=gprog hidden role=progressbar aria-label="Groq transcription progress" aria-valuemin=0 aria-valuemax=100 aria-valuenow=0><div class=gprow><b id=gplabel>Groq…</b><span id=gppct>0%</span></div><div class=gptrack><i id=gpfill></i></div><small id=gpstep></small></div>
 <button id=whisper class=alt disabled>Whisper tiny (browser) — no key, ~40MB first load</button>
 <button id=mp3 class=alt disabled>MP4 to MP3 converter — download audio</button>
 <textarea id=tx rows=3 placeholder="Or paste transcript"></textarea><button id=make class=alt>Make from transcript</button>

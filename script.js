@@ -238,33 +238,58 @@ $('savegroq').onclick=()=>{const k=$('groqkey').value.trim();
  $('groqkey').value='';groqState()};
 $('groqkey').onkeydown=e=>{if(e.key==='Enter')$('savegroq').click()};
 $('cleargroq').onclick=()=>{gstore.del();$('groqkey').value='';groqState()};
+let gpTimer,gpT0;
+const gprog=(pct,label,step,cls='')=>{let p=$('gprog');p.hidden=false;p.className=cls;
+ pct=Math.max(0,Math.min(100,Math.round(pct)));p.setAttribute('aria-valuenow',pct);
+ $('gpfill').style.width=pct+'%';$('gppct').textContent=pct+'%';
+ $('gplabel').textContent=label;$('gpstep').textContent=step+(gpT0?' · '+((Date.now()-gpT0)/1e3).toFixed(0)+'s':'')};
+const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
+ x.open('POST','https://api.groq.com/openai/v1/audio/transcriptions');
+ x.setRequestHeader('Authorization','Bearer '+key);
+ x.upload.onprogress=e=>{if(e.lengthComputable)gprog(20+40*e.loaded/e.total,'Groq uploading…','Audio Groq ko bhej raha hai')};
+ x.onload=()=>{clearInterval(gpTimer);let j;try{j=JSON.parse(x.responseText)}catch{j={}}
+  x.status>=200&&x.status<300?res(j):rej(Error(j.error?.message||j.error||('Groq '+x.status)))};
+ x.onerror=()=>{clearInterval(gpTimer);rej(Error('network fail — internet check karo'))};
+ x.send(fd);let p=60;gpTimer=setInterval(()=>{p=Math.min(90,p+1);
+  gprog(p,'Groq transcribing…','Natural language me likh raha hai, translate nahi')},700)});
 $('groq').onclick=async()=>{if(!file)return say('Upload video first');
  const key=gstore.get();
  if(!key){$('settings').hidden=false;groqState();$('groqkey').focus();return say('Add your Groq API key in Settings first')}
- $('groq').disabled=true;
- try{let a;try{a=await audioOnly()}catch{a=file}
+ $('groq').disabled=true;gpT0=Date.now();
+ try{gprog(5,'Groq shuru…','Audio extract kar raha hai (no realtime play)');
+  let a;try{a=await audioOnly()}catch{a=file}
+  gprog(20,'Groq ready','Audio ready — upload shuru');
   say('Groq Whisper transcribing…');
   let fd=new FormData();
   if(a.size>25e6)throw Error('audio 25MB se bada hai Groq free limit — chhoti clip ya Whisper use karo');
   fd.append('file',a,a===file?file.name:'audio.'+(a.type.includes('wav')?'wav':a.type.includes('mp4')?'m4a':'webm'));
   fd.append('model','whisper-large-v3-turbo');
   fd.append('response_format','verbose_json');
+  fd.append('temperature','0');
+  // Natural original language: language force (default hi) + anti-translate prompt.
+  // Bina iske Whisper Hinglish ko English me translate kar deta hai.
+  let lang=$('glang').value;if(lang)fd.append('language',lang);
+  fd.append('prompt',lang=='en'
+   ?'Transcribe the speech exactly as spoken in English. Do not translate.'
+   :'Ye audio Hindi Hinglish me hai, usi natural language me transcribe karo, English me translate mat karo. Jaise bola gaya hai waise hi likho: aaj hum is topic par baat karenge, ye bahut important hai, samajh aa raha hai na. English words English me hi rakho, jaise video, content, caption.');
   fd.append('timestamp_granularities[]','word');
   fd.append('timestamp_granularities[]','segment');
-  let r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
-   {method:'POST',headers:{Authorization:'Bearer '+key},body:fd});
-  let j=await r.json().catch(()=>({}));
-  if(!r.ok)throw Error(j.error?.message||j.error||('Groq '+r.status));
+  let j=await groqUpload(fd,key);
+  gprog(92,'Groq done','Captions bana raha hai');
   cues=[];
   if(j.words?.length){for(let i=0;i<j.words.length;i+=5){let w=j.words.slice(i,i+5);
    cues.push([w[0].start,w[w.length-1].end,w.map(x=>x.word.trim()).join(' ')])}}
   else if(j.segments?.length)cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);
   else if(j.text){$('tx').value=j.text;$('make').click()}
   if(!cues.length)throw Error('Groq returned no captions');
-  render();say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
+  render();gprog(96,'Gemini analyze…','Groq transcript par analysis');
+  say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
   try{let j=await geminiAnalyze(cues.map(c=>c[2]).join(' '));
    if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
+   gprog(100,'✓ Done','Groq transcription + Gemini analysis complete','done');
    say('Groq + Gemini done: '+cues.length+' lines + analysis')}
-  catch(e){say('Groq done: '+cues.length+' lines. Analyze skip: '+e.message)}}
- catch(e){say('Groq Whisper: '+e.message)}
+  catch(e){gprog(100,'✓ Groq done','Captions ready — analysis skip','done');
+   say('Groq done: '+cues.length+' lines. Analyze skip: '+e.message)}}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail',e.message,'err');
+  say('Groq Whisper: '+e.message)}
  $('groq').disabled=false};
