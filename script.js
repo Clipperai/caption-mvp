@@ -11,11 +11,18 @@ const shortErr=e=>{let m=String(e&&e.message||e||'');
  if(/encode|khaali|record|webm|mp4|support nahi/i.test(m))return 'Video nahi bana. Dobara try karo.';
  if(/add your|settings me add/i.test(m))return 'API key Settings me add karo.';
  return m.length>60||/[{}]|https?:/.test(m)?'Kuch fail hua. Dobara try karo.':m};
-const say=m=>{if(typeof liveTimer!='undefined'){clearInterval(liveTimer);liveProg=null}let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
-$('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.textContent=m;s2.dataset.k=k}$('skel').style.display=k=='work'?'block':'none';
-let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
-t.className='show '+k;t.innerHTML='<b>'+({ok:'✓',err:'✕',work:'◌',info:'ℹ'}[k])+'</b><span></span><i></i>';t.querySelector('span').textContent=m;
-clearTimeout(t._h);if(k!='work')t._h=setTimeout(()=>t.className=k,4200)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const say=m=>{if(typeof liveTimer!='undefined'){clearInterval(liveTimer);liveProg=null}let k=/fail|error|nahi|add your|upload video first|blocked|invalid|limit hit/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
+// Error sirf ek jagah: popup toast. Status lines par duplicate nahi.
+for(let id of['status','status2']){let e=$(id);if(e){e.textContent=k=='err'?'':m;e.dataset.k=k}}
+$('skel').style.display=k=='work'?'block':'none';
+if(k=='work')return; // progress bar hi dikhayega, duplicate popup nahi
+let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','alert');document.body.append(t)}
+if(t._m==m&&t.classList.contains('show'))return; // duplicate error ek hi baar
+t._m=m;t.className='show '+k;
+t.innerHTML='<b>'+({ok:'✓',err:'✕',info:'ℹ'}[k])+'</b><span></span><button aria-label="Close">×</button><i></i>';
+t.querySelector('span').textContent=m.replace(/^[✅❌]\s*/,'');
+t.querySelector('button').onclick=()=>{clearTimeout(t._h);t.className=k;t._m=''};
+clearTimeout(t._h);t._h=setTimeout(()=>{t.className=k;t._m=''},3500)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon','kinetic','mega','turbo','glow','editorial','phantom','chroma','filament','xray','beast','colorpop','popsnap','blockdrop','blurslide','lumen','halation','voltage','hero'].forEach(k=>{let b=document.createElement('button');
 b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'||k=='kinetic'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+({colorpop:'color pop',popsnap:'pop snap',blockdrop:'block drop',blurslide:'blur slide',xray:'x-ray'}[k]||k)+'</small>';
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
@@ -284,7 +291,7 @@ catch(e){console.warn('MP4 export:',e,fflog);
  eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
  try{await burnWebM()}
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
-  eprog(100,'✕ Final video fail',shortErr(e2),'err');
+  eprog(100,'✕ Final video fail','','err');
   say('❌ '+shortErr(e2)+' .srt download kar lo.')}}
 $('final').disabled=false};
 
@@ -378,7 +385,7 @@ const geminiFlow=async()=>{const key=store.get();
   renderAnalysis(j.analysis);
   gprog(100,'✓ Done','Gemini transcription complete','done');
   say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''))}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail',shortErr(e),'err');say('❌ '+shortErr(e))}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail','','err');say('❌ '+shortErr(e))}
  $('transcribe').disabled=false};
 $('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo');
  const key=store.get();
@@ -392,7 +399,7 @@ $('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo
   cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);words=[];render();
   gprog(100,'✓ Enhanced','Transcription enhanced by Gemini, timings same','done');
   say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same')}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail',shortErr(e),'err');say('❌ '+shortErr(e))}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail','','err');say('❌ '+shortErr(e))}
  $('enhance').disabled=!cues.length};
 const groqFlow=async()=>{if(!file)return say('Upload video first');
  const key=gstore.get();
@@ -431,6 +438,6 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
    say('Groq + Gemini done: '+cues.length+' lines + analysis')}
   catch(e){gprog(100,'✓ Groq done','Captions ready — analysis skip','done');
    say('Groq done: '+cues.length+' lines. Analysis skip.')}}
- catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail',shortErr(e),'err');say('❌ '+shortErr(e))}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail','','err');say('❌ '+shortErr(e))}
  $('transcribe').disabled=false};
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
