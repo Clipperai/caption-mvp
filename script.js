@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id),cap=$('cap');let art=null,vid=$('vid');
 // ArtPlayer (MIT) premium player — same native video element flow: captions/timeline/export vid par hi chalte hain
 try{if(window.Artplayer){art=new Artplayer({container:'#art',url:'',theme:'#ff8a00',lang:'en',volume:1,muted:false,autoplay:false,pip:true,screenshot:true,setting:true,playbackRate:true,aspectRatio:true,fullscreen:false,fullscreenWeb:false,miniProgressBar:true,mutex:true,backdrop:true,playsinline:true,airplay:true,hotkey:false,fastForward:true,autoOrientation:true});vid.remove();vid=art.video;vid.id='vid';$('player').classList.add('art-on')}}catch(e){art=null}
 // Caption/effect defaults — alag sections nahi, sab timeline toolbar se add hota hai
-const cfg={size:30,pos:14,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
-try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v})}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1,aiBeats=null;
+const cfg={size:30,pos:14,x:0,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
+try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v});let px=+localStorage.getItem('cap_posx'),py=+localStorage.getItem('cap_posy');if(isFinite(px))cfg.x=Math.max(-35,Math.min(35,px));if(isFinite(py)&&py)cfg.pos=Math.max(2,Math.min(85,py))}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1,aiBeats=null;
 const shortErr=e=>{let m=String(e&&e.message||e||'');
  if(/high demand|overload|unavailable|quota|rate.?limit|429|503|resource_exhausted/i.test(m))return 'Model limit hit. Try again later.';
  if(/api.?key|invalid.*key|permission|unauthor|401|403/i.test(m))return 'Invalid API key. Settings check karo.';
@@ -28,7 +28,7 @@ t.innerHTML='<b>'+({ok:'✓',err:'✕',info:'ℹ'}[k])+'</b><span></span><button
 t.querySelector('span').textContent=m.replace(/^[✅❌]\s*/,'');
 t.querySelector('button').onclick=()=>{clearTimeout(t._h);t.className=k;t._m=''};
 clearTimeout(t._h);t._h=setTimeout(()=>{t.className=k;t._m=''},3500)},esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const style=()=>{let z=cfg.size;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${cfg.pos}%;color:${cfg.col};--hl:${cfg.hl}`;cap.dataset.fx=capSpec().fx||'none'};
+const style=()=>{let z=cfg.size;cap.style.cssText=`font-size:${z}px;font-size:${z/2.6}cqw;bottom:${cfg.pos}%;left:calc(6% + ${cfg.x}%);right:calc(6% - ${cfg.x}%);color:${cfg.col};--hl:${cfg.hl}`;cap.dataset.fx=capSpec().fx||'none'};
 // Ek hi spec preview + ASS (MP4) + canvas (WebM): style, size, colors, highlight sab same
 const CAPSTYLES={bold:{upper:1,fx:'pop'},karaoke:{fx:'glow'},minimal:{weight:600,fx:'fade'},boxed:{block:1,fx:'slide'},neon:{fx:'glow'},
 kinetic:{upper:1,activeScale:1.18,fx:'pop'},mega:{upper:1,weight:900,stroke:.1,fx:'bounce'},turbo:{upper:1,italic:1,fx:'slide'},
@@ -42,10 +42,32 @@ lumen:{upper:1,weight:300,spacing:.3,glow:1,fx:'fade'},halation:{italic:1,glow:1
 voltage:{upper:1,italic:1,stroke:.06,fx:'shake'},hero:{upper:1,weight:900,spacing:.05,alpha:.85,fx:'pop'}};
 const styleAt=t=>{let f=manual.filter(x=>x.kind=='style'&&x.full).at(-1);if(f)return f.val;let m=manual.filter(x=>x.kind=='style'&&x.t<=t+.001).sort((a,b)=>b.t-a.t)[0];return m?m.val:(cap.dataset.base||cap.className||'bold')};
 const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:cfg.size*720/260,weight:800,
-font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
+font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,x:cfg.x,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec(styleAt(c[0])).upper?w.map(x=>x.toUpperCase()):w};
 const activeWord=(c,t,w)=>Math.min(w.length-1,Math.max(0,(t-c[0])/(c[1]-c[0]||1)*w.length|0));
 style();
+// Caption drag position: preview me jahan rakho, export (ASS \pos + WebM canvas) me wahi jagah
+cap.tabIndex=0;cap.setAttribute('role','slider');cap.setAttribute('aria-label','Caption position — drag karo, double-tap reset');cap.title='Caption drag karo — position badlo · double-click reset';
+const capPosSave=()=>{try{localStorage.setItem('cap_posx',cfg.x);localStorage.setItem('cap_posy',cfg.pos)}catch{}};
+let capDrag=null;
+cap.addEventListener('pointerdown',e=>{if(!cap.textContent.trim())return;e.preventDefault();e.stopPropagation();
+ let r=$('stage').getBoundingClientRect();capDrag={x0:e.clientX,y0:e.clientY,cx:cfg.x,cy:cfg.pos,w:r.width,h:r.height};
+ cap.classList.add('dragging');cap.setPointerCapture(e.pointerId)});
+cap.addEventListener('pointermove',e=>{if(!capDrag)return;if(Math.abs(e.clientX-capDrag.x0)+Math.abs(e.clientY-capDrag.y0)>4)capDrag.moved=1;
+ cfg.x=Math.max(-35,Math.min(35,capDrag.cx+(e.clientX-capDrag.x0)/capDrag.w*100));
+ cfg.pos=Math.max(2,Math.min(85,capDrag.cy-(e.clientY-capDrag.y0)/capDrag.h*100));
+ if(Math.abs(cfg.x)<1.5)cfg.x=0; // center snap
+ if(Math.abs(cfg.pos-14)<1.5)cfg.pos=14; // default snap
+ cap.dataset.pos='↕ '+Math.round(cfg.pos)+'%'+(cfg.x?' · ↔ '+(cfg.x>0?'+':'')+Math.round(cfg.x)+'%':' · center');
+ style()});
+const capDragEnd=()=>{if(!capDrag)return;let moved=capDrag.moved;capDrag=null;cap.classList.remove('dragging');
+ if(moved){capPosSave();say('✅ Caption position saved — export me bhi yahi jagah aayegi')}};
+cap.addEventListener('pointerup',capDragEnd);cap.addEventListener('pointercancel',capDragEnd);
+cap.addEventListener('dblclick',e=>{e.preventDefault();cfg.x=0;cfg.pos=14;style();capPosSave();say('✅ Caption position reset — center')});
+cap.addEventListener('keydown',e=>{let k=e.key;if(!k.startsWith('Arrow'))return;e.preventDefault();e.stopPropagation();
+ let st=e.shiftKey?5:1;if(k=='ArrowLeft')cfg.x=Math.max(-35,cfg.x-st);if(k=='ArrowRight')cfg.x=Math.min(35,cfg.x+st);
+ if(k=='ArrowUp')cfg.pos=Math.min(85,cfg.pos+st);if(k=='ArrowDown')cfg.pos=Math.max(2,cfg.pos-st);
+ style();capPosSave()});
 let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
@@ -54,7 +76,8 @@ const load=f=>{if(!f)return;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);if(art&&art.switchUrl)art.switchUrl(objUrl).then(()=>vid.pause()).catch(()=>{vid.src=objUrl;vid.load()});else{vid.src=objUrl;vid.load()}}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
- window.scrollTo({top:0,behavior:'smooth'})};
+ window.scrollTo({top:0,behavior:'smooth'});
+ setTimeout(()=>{try{if(!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')&&!(hwMp4()&&(vid.duration||0)>45))ensureFF().catch(()=>{})}catch{}},2500)}; // engine background preload: export turant start
 const pick=()=>$('vfile').click();
 let lastPick='';const picked=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let k=f.name+f.size+f.lastModified;if(k==lastPick)return;lastPick=k;load(f);setTimeout(()=>{e.target.value='';lastPick=''},500)};
 $('vfile').addEventListener('change',picked);$('vfile').addEventListener('input',picked);
@@ -242,7 +265,7 @@ let ww=x.measureText(word).width+padX*2,li=lines.length-1,add=(lines[li].length?
  if(lines[li].length&&widths[li]+add>maxW){lines.push([]);widths.push(0);li++;add=ww}
  lines[li].push([word,i,ww]);widths[li]+=add});
 let lh=s.size*1.25,base=1280*(1-s.pos/100)-(lines.length-1)*lh-s.size*.22,k=k0;
-lines.forEach((line,li)=>{let cx=(720-widths[li])/2,y=base+li*lh;
+lines.forEach((line,li)=>{let cx=(720-widths[li])/2+720*(s.x||0)/100,y=base+li*lh;
  line.forEach(([word,i,ww])=>{
   let dx=0,dy=0,sc=1; // effect sirf active word par, preview jaisa
   if(i==k){let p=wp,e=1-p;
@@ -265,29 +288,30 @@ lines.forEach((line,li)=>{let cx=(720-widths[li])/2,y=base+li*lh;
 // Aw Snap fix: export halka rakho — tablet/low-memory par 720x1280+zoompan 1440x2560 renderer crash karta tha
 let EW=540,EH=960,EFPS=24;
 const pickExport=()=>{let dur=vid.duration||0,mb=file?file.size/1048576:0,mem=navigator.deviceMemory||4;
- let big=dur<=45&&mb<=35&&mem>=8; // sirf strong device + chhoti video par 720p
+ let big=dur<=30&&mb<=25&&mem>=8; // default kam res (540p fast), 720p sirf strong device + chhoti video
  EW=big?720:540;EH=big?1280:960;EFPS=big?30:24;
- if(dur>120||mb>90){EW=480;EH=854;EFPS=24}
+ if(dur>90||mb>70){EW=480;EH=854;EFPS=24}
  return EW+'x'+EH};
-const burnWebM=()=>new Promise(async(res,rej)=>{try{
+const hwMp4=()=>window.MediaRecorder&&['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m));
+const burnWebM=mp4Mime=>new Promise(async(res,rej)=>{try{let ext=mp4Mime?'mp4':'webm',label=mp4Mime?'MP4 (native encoder)':'WebM';
 let cv=document.createElement('canvas');cv.width=EW;cv.height=EH;
 let x=cv.getContext('2d'),s=cv.captureStream(EFPS);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
 let sfxDest,sfxAC,lastSfxT=-.01;
 if(vfx().sfx!='none'){try{sfxAC=new AudioContext();sfxDest=sfxAC.createMediaStreamDestination();
  sfxDest.stream.getAudioTracks().forEach(t=>s.addTrack(t))}catch{}}
-let mime=['video/webm;codecs=vp8,opus','video/webm','video/webm;codecs=vp9,opus'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+let mime=mp4Mime||['video/webm;codecs=vp8,opus','video/webm','video/webm;codecs=vp9,opus'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
 if(!mime)return rej(Error('is browser me video record support nahi hai'));
 let mr=new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:2500000}),ch=[],done=false;
 const cleanup=()=>{try{s.getTracks().forEach(t=>t.stop())}catch{} try{sfxAC&&sfxAC.close()}catch{}
  cv.width=cv.height=0;ch=[]};
-const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:'video/webm'});cleanup();
+const finish=()=>{if(done)return;done=true;let blob=new Blob(ch,{type:ext=='mp4'?'video/mp4':'video/webm'});cleanup();
  if(blob.size<1000)return rej(Error('WebM file khaali bani — video dobara try karo'));
- let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captioned.webm';a.click();
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captioned.'+ext;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
- $('prog').textContent='✅ Downloaded captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB)';
- eprog(100,'✓ Downloaded','captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
- fok=true;say('✅ Final video downloaded — captioned.webm ('+(blob.size/1048576).toFixed(1)+' MB). MP4 ke badle WebM diya hai.');res(blob)};
+ $('prog').textContent='✅ Downloaded captioned.'+ext+' ('+(blob.size/1048576).toFixed(1)+' MB)';
+ eprog(100,'✓ Downloaded','captioned.'+ext+' ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
+ fok=true;say('✅ Final video downloaded — captioned.'+ext+' ('+(blob.size/1048576).toFixed(1)+' MB)'+(ext=='webm'?'. MP4 ke badle WebM diya hai.':''));res(blob)};
 mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=finish;
 mr.onerror=()=>{cleanup();rej(Error('WebM recording ruk gayi'))};
 vid.pause();vid.loop=false;$('ploop').classList.remove('on');vid.playbackRate=1;vid.currentTime=0;
@@ -304,8 +328,8 @@ if(sfxDest&&vid.currentTime>lastSfxT)fireBeats(lastSfxT,vid.currentTime,sfxAC,sf
 let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
 if(c)drawCap(x,c,vid.currentTime)
 let wp=vid.duration?Math.min(95,10+vid.currentTime/vid.duration*85|0):10;
-$('prog').textContent='WebM final video ban raha hai… '+wp+'%';
-eprog(wp,'WebM render ho raha hai…','Captions burn ho rahe hain, tab band mat karo');
+$('prog').textContent=label+' final video ban raha hai… '+wp+'%';
+eprog(wp,label+' render ho raha hai…','Captions burn ho rahe hain, tab band mat karo');
 requestAnimationFrame(draw)})()}catch(e){rej(e)}});
 
 const b64=async blob=>{let u=new Uint8Array(await blob.arrayBuffer()),bin='';
@@ -486,7 +510,7 @@ let d=(c[1]-c[0])/w.length;
 let fxTag={pop:'\\fscx70\\fscy70\\t(0,180,\\fscx120\\fscy120)',bounce:'\\fscy65\\t(0,150,\\fscy118)\\t(150,300,\\fscy100)',
 blur:'\\blur9\\t(0,260,\\blur0)',blurslide:'\\blur9\\fsp24\\t(0,260,\\blur0\\fsp0)',slide:'\\fsp28\\t(0,220,\\fsp0)',
 glow:'\\blur7',shake:'\\frz-4\\t(0,80,\\frz4)\\t(80,170,\\frz0)',fade:'\\fad(220,0)'}[s.fx]||'';
-return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k+1)*d)},Cap_${st},,0,0,0,,`+
+return w.map((_,k)=>`Dialogue: 0,${at(c[0]+k*d)},${at(k==w.length-1?c[1]:c[0]+(k+1)*d)},Cap_${st},,0,0,0,,{\\pos(${Math.round(360+720*(s.x||0)/100)},${Math.round(1280*(1-s.pos/100))})}`+
 w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy118':''}${s.underline?'\\u1':''}${fxTag}}${x}{\\alpha&H${s.alpha?'8C':'00'}&\\1c${ac(s.col)}&\\fscx100\\fscy100\\u0\\blur0\\frz0\\fsp${Math.round(fs*(s.spacing||0))}}`:(s.alpha?'{\\alpha&H8C&}':'')+x).join(' '))}).join('\n')+'\n'}
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
@@ -520,25 +544,34 @@ const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),
  let L=r.getChannelData(0);
  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,L[i]))*32767,true);
  return new Uint8Array(b)};
-let ffm,fflog='';
+let ffm,fflog='',ffLoading=null;
+const ensureFF=async()=>{if(ffm)return;if(ffLoading)return ffLoading;
+ ffLoading=(async()=>{await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
+ await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
+ let f=new FFmpegWASM.FFmpeg();
+ f.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-3000));
+ f.on('progress',({progress})=>{if(progress>=0&&progress<=1){$('prog').textContent='MP4 ban raha hai… '+(progress*100|0)+'%';eprog(35+progress*55,'MP4 render ho raha hai…','Captions burn ho rahe hain, tab band mat karo')}});
+ let tb=FFmpegUtil.toBlobURL,core='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ await f.load({classWorkerURL:await tb('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
+  coreURL:await tb(core+'/ffmpeg-core.js','text/javascript'),
+  wasmURL:await tb(core+'/ffmpeg-core.wasm','application/wasm')});
+ ffm=f})();
+ try{await ffLoading}catch(e){ffLoading=null;throw e}};
 $('final').onclick=async()=>{if(!file)return say('Pehle video upload karo');
 if(!cues.length)return say('Captions abhi nahi hain — pehle transcribe karo');
-$('final').disabled=true;fflog='';epT0=Date.now();let fok=false;
+$('final').disabled=true;fflog='';epT0=Date.now();epShown=epTarget=0;let fok=false;
 vid.pause();decoded=null;audioBlob=null; // transcribe ke bade buffers export se pehle free
 let esize=pickExport();
-eprog(5,'Final video shuru…','Chosen style me captions burn honge');
+eprog(5,'Final video shuru…','Chosen style me captions burn honge · '+esize);
+let hw=hwMp4();
+if(hw&&(vid.duration||0)>45){ // lambi clip: native/hardware encoder realtime, WASM se fast
+ try{say('MP4 native encoder se ban raha hai… tab band mat karo');
+  eprog(10,'MP4 native encoder…','Hardware try ho raha hai · '+esize);
+  await burnWebM(hw);$('final').disabled=false;return true}
+ catch(e){console.warn('native mp4 fail, ffmpeg fallback:',e);epShown=epTarget=5}}
 try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait karo');
- $('prog').textContent='Loading…';eprog(12,'Engine loading…','Pehli baar ~31MB load hoga');
- await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
- await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
- ffm=new FFmpegWASM.FFmpeg();
- ffm.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-3000));
- ffm.on('progress',({progress})=>{if(progress>=0&&progress<=1){$('prog').textContent='MP4 ban raha hai… '+(progress*100|0)+'%';eprog(35+progress*55,'MP4 render ho raha hai…','Captions burn ho rahe hain, tab band mat karo')}});
- let tb=FFmpegUtil.toBlobURL,core='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
- // Root fix: classWorkerURL bina worker GitHub Pages origin se 404 hota tha -> MP4 hamesha fail
- await ffm.load({classWorkerURL:await tb('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
-  coreURL:await tb(core+'/ffmpeg-core.js','text/javascript'),
-  wasmURL:await tb(core+'/ffmpeg-core.wasm','application/wasm')})}
+ $('prog').textContent='Loading…';eprog(12,'Engine loading…','Pehli baar ~31MB load hoga')}
+ await ensureFF();
  say('MP4 final video ban raha hai… tab band mat karo');
  eprog(28,'Video taiyaar kar raha hai…','Chosen caption style apply ho raha hai · '+esize);
  let ext=(file.name.match(/\.(mp4|mov|webm|mkv|avi|m4v)$/i)||['','.mp4'])[0].toLowerCase()||'.mp4';
@@ -552,14 +585,12 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
   '-map','[v]','-map','[a]');
  else args.push('-map','0:v:0','-map','0:a?','-vf',vf);
  args.push('-c:v','libx264','-preset','ultrafast','-crf','28','-pix_fmt','yuv420p',
-  '-x264-params','threads=2:rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','96k',
-  '-movflags','+faststart','out.mp4');
+  '-tune','zerolatency','-g','48','-bf','0','-x264-params','threads='+Math.min(4,Math.max(2,navigator.hardwareConcurrency||2))+':rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','80k','out.mp4');
  let code=await ffm.exec(args);
  if(code&&hasSfx){ // original audio track na ho to amix fail — sirf SFX audio se retry
   code=await ffm.exec(['-y','-i','in'+ext,'-i','sfx.wav','-map','0:v:0','-map','1:a','-vf',vf,
    '-c:v','libx264','-preset','ultrafast','-crf','28','-pix_fmt','yuv420p',
-   '-x264-params','threads=2:rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','96k','-shortest',
-   '-movflags','+faststart','out.mp4'])}
+   '-tune','zerolatency','-g','48','-bf','0','-x264-params','threads='+Math.min(4,Math.max(2,navigator.hardwareConcurrency||2))+':rc-lookahead=0:sync-lookahead=0','-c:a','aac','-b:a','80k','-shortest','out.mp4'])}
  if(code)throw Error('Video nahi bana. Dobara try karo.');
  for(let f of['in'+ext,'caps.ass','sfx.wav'])try{await ffm.deleteFile(f)}catch{} // out copy se pehle FS free
  let data=await ffm.readFile('out.mp4');
@@ -571,7 +602,7 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  eprog(100,'✓ Downloaded','captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB) ready hai','done');
  fok=true;say('✅ Final video downloaded — captioned.mp4 ('+(blob.size/1048576).toFixed(1)+' MB)')}
 catch(e){console.warn('MP4 export:',e,fflog);
- if(ffm){try{ffm.terminate()}catch{} ffm=null} // WebM fallback se pehle WASM memory free, warna do heavy ek saath
+ if(ffm){try{ffm.terminate()}catch{} ffm=null;ffLoading=null} // WebM fallback se pehle WASM memory free, warna do heavy ek saath
  say('MP4 skip — WebM final video bana raha hai…');
  $('prog').textContent='WebM final video ban raha hai…';
  eprog(10,'WebM render shuru…','MP4 nahi bana, WebM me wahi chosen style milega');
@@ -579,7 +610,7 @@ catch(e){console.warn('MP4 export:',e,fflog);
  catch(e2){$('prog').textContent='❌ Final video nahi bana';
   eprog(100,'✕ Final video fail','','err');
   say('❌ '+shortErr(e2)+' .srt download kar lo.')}}
-if(ffm){try{ffm.terminate()}catch{} ffm=null}
+if(ffm){try{ffm.terminate()}catch{} ffm=null;ffLoading=null}
 $('final').disabled=false;return fok};
 
 
@@ -633,7 +664,14 @@ const progBar=(pre,t0,pct,label,step,cls='')=>{let p=$(pre+'prog');if(!p)return;
  clearInterval(liveTimer);
  if(cls!='done'&&cls!='err')liveTimer=setInterval(liveLine,500)}; // elapsed har 0.5s tick
 const gprog=(pct,label,step,cls='')=>progBar('g',gpT0,pct,label,step,cls);
-const eprog=(pct,label,step,cls='')=>progBar('e',epT0,pct,label,step,cls);
+let epShown=0,epTarget=0,epTimer,epLabel='',epStep='';
+const eprog=(pct,label,step,cls='')=>{epLabel=label;epStep=step;
+ if(cls){clearInterval(epTimer);epShown=epTarget=pct;return progBar('e',epT0,pct,label,step,cls)}
+ epTarget=Math.max(epTarget,pct); // kabhi peeche nahi
+ clearInterval(epTimer);epTimer=setInterval(()=>{ // jumpy encoder % ko smooth glide karo
+  epShown+=Math.max(.4,(epTarget-epShown)*.25);if(epShown>=epTarget){epShown=epTarget;clearInterval(epTimer)}
+  progBar('e',epT0,epShown,epLabel,epStep)},120);
+ progBar('e',epT0,epShown,epLabel,epStep)};
 const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
  x.open('POST','https://api.groq.com/openai/v1/audio/transcriptions');
  x.setRequestHeader('Authorization','Bearer '+key);

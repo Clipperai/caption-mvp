@@ -360,3 +360,10 @@ input,select,textarea{font-size:16px}
 #cap{z-index:5}#guides{z-index:4}#drop{z-index:6}#pflash{z-index:6}
 /* CDN fail fallback: legacy controls dikhenge; ArtPlayer load = duplicate hide */
 #player.art-on .legacy{display:none!important}
+
+#cap{pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#cap:empty{pointer-events:none}
+#cap:focus-visible{outline:2px solid #ffb020;outline-offset:6px;border-radius:12px}
+#cap.dragging{cursor:grabbing;outline:2px dashed #ffb020;outline-offset:6px;border-radius:12px}
+#cap.dragging::after{content:attr(data-pos);position:absolute;left:50%;top:-2.2em;transform:translateX(-50%);background:#10101cf2;color:#ffb020;border:1px solid #ffb02066;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap;text-shadow:none}
+.gptrack i{transition:width .35s linear}
