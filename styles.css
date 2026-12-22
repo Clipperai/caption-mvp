@@ -238,3 +238,13 @@ body:not(.editing) #bar,body:not(.editing) #exportCard{display:none}
 @media(prefers-reduced-motion:reduce){.oneclick.ready{animation:none}}
 
 #ocsummary{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#000a;padding:18px}#ocsummary[hidden]{display:none}.occard{position:relative;width:min(92vw,420px);background:#141422;color:#fff;border:1px solid #22c55e;border-radius:20px;padding:22px;box-shadow:0 24px 60px #000d}.occard h3{margin:0 36px 14px 0}.occard ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}.occard li{background:#ffffff12;border-radius:12px;padding:10px 12px}#occlose{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%}
+
+#ocsteps{list-style:none;margin:12px 0 2px;padding:0;display:grid;gap:7px;font-size:14px}
+#ocsteps li{display:flex;gap:9px;align-items:center;color:#8b8ba3;transition:color .25s}
+#ocsteps li i{font-style:normal;width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;border-radius:50%;border:1.5px solid #55556e;font-size:12px}
+#ocsteps li.active{color:#fcd34d;font-weight:700}
+#ocsteps li.active i{border-color:#f59e0b;border-top-color:transparent;animation:ocspin .7s linear infinite}
+#ocsteps li.done{color:#86efac}#ocsteps li.done i{border-color:#22c55e;background:#22c55e;color:#052e16;font-weight:900}
+#ocsteps li.skip{color:#a5b4fc}#ocsteps li.err{color:#fca5a5}#ocsteps li.err i{border-color:#ef4444;background:#ef4444;color:#fff;font-weight:900}
+@keyframes ocspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#ocsteps li.active i{animation:none}}

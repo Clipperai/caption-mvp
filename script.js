@@ -545,37 +545,53 @@ const groqFlow=async()=>{if(!file){say('Upload video first');return false}
  $('transcribe').disabled=false;return false};
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
 
-// One Click AI Edit: transcribe -> enhance -> Editorial -> effects -> auto final download
+// One Click AI Edit: live checklist, har step ek-ek tick
 let ocTimer;
+const OCSTEPS=['Transcribing…','Enhancing transcription…','Caption template lag raha hai — Editorial','Video effects dal rahe hain…','Timeline captions ready kar rahe hain…','Exporting final video…','Ready to download'];
+const ocRender=()=>{$('ocsteps').innerHTML=OCSTEPS.map((t,i)=>'<li data-i='+i+'><i>○</i><span>'+(i+1)+'/7 '+t+'</span></li>').join('')};
+const ocStep=(i,state)=>{let li=$('ocsteps').children[i];if(!li)return;li.className=state;
+ li.querySelector('i').textContent=state=='done'?'✓':state=='err'?'✕':state=='skip'?'◌':'';
+ if(state=='active')$('oclabel').textContent=(i+1)+'/7 '+OCSTEPS[i]};
 const ocProg=(pct,label,cls='')=>{let p=$('ocpop');p.hidden=false;p.className='show '+cls;
- $('ocfill').style.width=pct+'%';$('ocpct').textContent=pct+'%';$('oclabel').textContent=label;
+ $('ocfill').style.width=pct+'%';$('ocpct').textContent=pct+'%';if(label)$('oclabel').textContent=label;
  clearInterval(ocTimer)};
-const ocWait=(from,to,label)=>{ocProg(from,label);let p=from;
+const ocWait=(from,to)=>{ocProg(from);let p=from;
  ocTimer=setInterval(()=>{p=Math.min(to,p+1);$('ocfill').style.width=p+'%';$('ocpct').textContent=p+'%'},800)};
+const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
 $('occlose').onclick=$('ocok').onclick=()=>$('ocsummary').hidden=true;
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
- let btn=$('oneclick');btn.disabled=true;
- try{ocWait(5,45,'1/5 Transcribe ho raha hai…');
+ let btn=$('oneclick');btn.disabled=true;ocRender();$('ocsummary').hidden=true;
+ try{ocStep(0,'active');ocWait(5,40);
   let ok=await($('engine').value=='groq'?groqFlow():geminiFlow());
-  if(!ok||!cues.length){ocProg(100,'✕ Transcribe fail — Settings/API key check karo','err');
-   setTimeout(()=>$('ocpop').hidden=true,3500);return}
-  ocWait(50,70,'2/5 Gemini enhance ho raha hai…');
+  if(!ok||!cues.length){ocStep(0,'err');ocProg(100,'1/7 ✕ Transcribe fail — Settings/API key check karo','err');
+   setTimeout(()=>$('ocpop').hidden=true,3500);btn.disabled=false;return}
+  ocStep(0,'done');
+  ocStep(1,'active');ocWait(45,65);
   let enh=store.get()?await enhanceFlow():false;
-  ocProg(78,'3/5 Editorial caption lag raha hai…');
+  ocStep(1,enh?'done':'skip');
+  ocStep(2,'active');ocProg(72);
   cap.className='editorial';lastCap='';
   document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x.classList.contains('s-editorial')));
-  style();
-  ocProg(88,'4/5 Effects editor beats par lag rahe hain…');
+  style();await ocPause(450);ocStep(2,'done');
+  ocStep(3,'active');ocProg(80);
   $('zoom').value='auto';$('trans').value='fade';$('sfx').value='pop';
   ['zoom','trans','sfx'].forEach(id=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}});
   if(vid.paused)vfxFrame();
+  await ocPause(450);ocStep(3,'done');
+  ocStep(4,'active');ocProg(86);render();
+  let tl=$('cues').closest('details');if(tl)tl.open=true;
+  await ocPause(450);ocStep(4,'done');
   $('final').disabled=false;$('final').classList.add('ready');
   let ex=$('exportCard');if(ex)ex.open=true;
-  ocWait(90,99,'5/5 Final video auto download ho raha hai…'+(enh?'':' (enhance skip)'));
+  ocStep(5,'active');ocWait(88,99);
   let fok=await $('final').onclick();
-  ocProg(100,fok?'5/5 ✓ Done — Final video auto download ho gaya':'5/5 ✕ Download fail — .srt try karo',fok?'done':'err');
+  ocStep(5,fok?'done':'err');
+  ocStep(6,fok?'active':'err');ocProg(100);
+  await ocPause(350);
+  ocStep(6,fok?'done':'err');
+  ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX',fok?'✓ Final video auto download ho gaya':'✕ Final download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
-  setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},600)}
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
+  setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},900)}
  catch(e){ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
  btn.disabled=false};
