@@ -805,6 +805,7 @@ const ocgStart=()=>{ocgScore=0;$('ocgscore').textContent=0;$('ocgame').hidden=fa
  let sn=[{x:8,y:5},{x:7,y:5},{x:6,y:5}],dir={x:1,y:0},next=dir,food={x:16,y:5};
  const place=()=>{do{food={x:Math.random()*W|0,y:Math.random()*H|0}}while(sn.some(p=>p.x==food.x&&p.y==food.y))};
  const draw=()=>{ctx.fillStyle='#0b0b14';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#ffffff1f';ctx.beginPath();for(let i=1;i<W;i++){ctx.moveTo(i*C,0);ctx.lineTo(i*C,cv.height)}for(let i=1;i<H;i++){ctx.moveTo(0,i*C);ctx.lineTo(cv.width,i*C)}ctx.stroke();
   ctx.fillStyle='#ff3d68';ctx.beginPath();ctx.arc((food.x+.5)*C,(food.y+.5)*C,C*.36,0,7);ctx.fill();
   sn.forEach((p,i)=>{ctx.fillStyle=i?'#22c55e':'#facc15';ctx.fillRect(p.x*C+1,p.y*C+1,C-2,C-2)})};
  const turn=(x,y)=>{if(dir.x!=-x||dir.y!=-y)next={x,y}};
