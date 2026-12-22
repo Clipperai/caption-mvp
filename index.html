@@ -8,6 +8,7 @@
 <section>
 <div class=card><h3><em>1</em> Gemini captions</h3>
 <button id=gem class=big>✦ Gemini transcribe + analyze</button>
+<button id=whisper class=alt disabled>Whisper tiny (browser) — no key, ~40MB first load</button>
 <button id=mp3 class=alt disabled>MP4 to MP3 converter — download audio</button>
 <textarea id=tx rows=3 placeholder="Or paste transcript"></textarea><button id=make class=alt>Make from transcript</button>
 <label class=imp>Import SRT / VTT / TXT <input type=file id=imp accept=.srt,.vtt,.txt hidden></label><div id=skel><i></i><i></i><i></i></div><pre id=analysis></pre></div>
@@ -18,7 +19,10 @@
 <label>Highlight <input type=color id=hl value=#facc15></label></div></div>
 <div class=card><h3><em>3</em> Timeline captions <span id=count></span></h3><input id=q type=search placeholder="Search captions…"><div id=cues><p class=empty>No captions yet — Gemini karega, ya transcript paste karo.</p></div><button id=add class=alt>+ Line</button></div>
 <div class=card><h3><em>4</em> Export</h3><button id=srt>SRT</button><button id=vtt class=alt>VTT</button>
-<button id=burn disabled>⬇ Captioned video WebM</button> <span id=prog></span></div>
+<button id=ass class=alt>ASS (karaoke)</button>
+<button id=burn disabled>⬇ Captioned video WebM</button>
+<button id=ff disabled>⬇ FFmpeg burn-in MP4</button> <span id=prog></span>
+<small>FFmpeg.wasm loads ~31MB first time, runs in browser — slow on long videos.</small></div>
 </section></main>
-<div id=bar><b>Export</b><button onclick="srt.click()">SRT</button><button class=alt onclick="vtt.click()">VTT</button><button onclick="burn.click()">⬇ Video</button></div>
+<div id=bar><b>Export</b><button onclick="srt.click()">SRT</button><button class=alt onclick="vtt.click()">VTT</button><button onclick="burn.click()">⬇ Video</button><button class=alt onclick="ass.click()">ASS</button><button onclick="ff.click()">⬇ MP4</button></div>
 <script src=script.js></script>

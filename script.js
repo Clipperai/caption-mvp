@@ -6,7 +6,7 @@ b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';
-$('burn').disabled=$('mp3').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
+$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -98,3 +98,64 @@ $('mp3').onclick=async()=>{if(!file)return say('Upload video first');
 $('fs').onclick=e=>{e.stopPropagation();document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()};
 
 $('q').oninput=e=>document.querySelectorAll('.cue').forEach(d=>d.style.display=d.children[2].value.toLowerCase().includes(e.target.value.toLowerCase())?'':'none');
+
+// --- Whisper + ASS + FFmpeg pipeline (browser-side, lazy CDN loads) ---
+const at=t=>{t=Math.max(0,t);let h=t/3600|0,m=t/60%60|0,s=t%60;return `${h}:${String(m).padStart(2,'0')}:${s.toFixed(2).padStart(5,'0')}`},
+ac=h=>'&H00'+h.slice(5,7)+h.slice(3,5)+h.slice(1,3); // #rrggbb -> ASS &HAABBGGRR
+function makeASS(){let st=cap.className||'bold',box=st=='boxed'?3:1,
+out=st=='neon'?ac($('hl').value):'&H00000000',mv=Math.round(1280*$('pos').value/100);
+return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Cap,Arial,${$('size').value*2},${ac($('hl').value)},${ac($('col').value)},${out},&H80000000,-1,0,0,0,100,100,0,0,${box},3,1,2,40,40,${mv},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`+
+cues.map(c=>{let w=c[2].replace(/[{}]/g,'').split(/\s+/).filter(Boolean),
+kf=Math.max(1,Math.round((c[1]-c[0])*100/Math.max(1,w.length)));
+return `Dialogue: 0,${at(c[0])},${at(c[1])},Cap,,0,0,0,,`+w.map(x=>`{\\kf${kf}}${x}`).join(' ')}).join('\n')+'\n'}
+$('ass').onclick=()=>cues.length?(dl('captions.ass',makeASS()),say('ASS exported — karaoke \\kf per word')):say('No captions yet');
+
+const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
+s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
+let ffm,fflog='';
+$('ff').onclick=async()=>{if(!file)return say('Upload video first');
+if(!cues.length)return say('No captions yet — Gemini/Whisper first');
+$('ff').disabled=true;
+try{if(!ffm){say('FFmpeg loading (~31MB first time)…');
+ await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
+ await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
+ ffm=new FFmpegWASM.FFmpeg();
+ ffm.on('log',({message})=>fflog=(fflog+'\n'+message).slice(-2000));
+ ffm.on('progress',({progress})=>$('prog').textContent='FFmpeg '+(progress*100|0)+'%');
+ let base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd',tb=FFmpegUtil.toBlobURL;
+ await ffm.load({coreURL:await tb(base+'/ffmpeg-core.js','text/javascript'),
+  wasmURL:await tb(base+'/ffmpeg-core.wasm','application/wasm')})}
+ say('FFmpeg burn-in working… slow, keep tab open');
+ let ext=(file.name.match(/\.\w+$/)||['.mp4'])[0].toLowerCase();
+ await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
+ await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
+ let code=await ffm.exec(['-i','in'+ext,'-vf','subtitles=caps.ass','-c:v','libx264',
+  '-preset','veryfast','-crf','23','-c:a','aac','-movflags','+faststart','out.mp4']);
+ if(code)throw Error('ffmpeg exit '+code+': '+fflog.split('\n').slice(-3).join(' '));
+ let data=await ffm.readFile('out.mp4'),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));
+ a.download='captioned.mp4';a.click();$('prog').textContent='Done';say('FFmpeg MP4 done')}
+catch(e){say('FFmpeg failed: '+e.message+' — use WebM burn or ASS + desktop FFmpeg')}
+$('ff').disabled=false};
+
+let asr;
+$('whisper').onclick=async()=>{if(!file)return say('Upload video first');
+$('whisper').disabled=true;
+try{say('Whisper loading model (~40MB first time)…');
+ if(!asr){let {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0');
+  asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',
+   {progress_callback:p=>p.status=='progress'&&say('Whisper model '+Math.round(p.progress||0)+'%')})}
+ say('Whisper transcribing in browser…');
+ let buf;try{buf=await new AudioContext().decodeAudioData((await file.arrayBuffer()).slice(0))}
+ catch{buf=await new AudioContext().decodeAudioData((await (await audioOnly()).arrayBuffer()).slice(0))}
+ let off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),
+ src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
+ let audio=(await off.startRendering()).getChannelData(0);
+ let out=await asr(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true});
+ cues=[];(out.chunks||[{timestamp:[0,buf.duration],text:out.text}]).forEach(ch=>{
+  let[s,e]=ch.timestamp,w=(ch.text||'').trim().split(/\s+/).filter(Boolean);
+  e=e??s+Math.max(1,w.length/2.4);let p=(e-s)/Math.max(1,w.length);
+  for(let i=0;i<w.length;i+=5)cues.push([s+i*p,Math.min(e,s+(i+5)*p),w.slice(i,i+5).join(' ')])});
+ render();say('Whisper done: '+cues.length+' lines (tiny model — check names)')}
+catch(e){say('Whisper failed: '+e.message+' — use Gemini')}
+$('whisper').disabled=false};
