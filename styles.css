@@ -118,3 +118,5 @@ main>section:last-child{display:block}
 #gpstep{color:#94a3b8}
 #gprog.done{border-color:#22c55e88}#gprog.done .gprow b{color:#4ade80}
 #gprog.err{border-color:#ef444488}#gprog.err .gprow b{color:#f87171}#gprog.err #gpfill{background:#ef4444}
+
+.sub{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#f59e0b}

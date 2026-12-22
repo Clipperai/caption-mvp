@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],words=[],file,audioBlob;
 const say=m=>{let k=/fail|error|nahi|add your|upload video first|blocked|invalid/i.test(m)?'err':/loaded|done|ready|saved|✅|complete|exported|download/i.test(m)?'ok':/working|transcribing|analyzing|extracting|loading|generating|burning/i.test(m)?'work':'info';
 $('status').textContent=m;$('status').dataset.k=k;let s2=$('status2');if(s2){s2.textContent=m;s2.dataset.k=k}$('skel').style.display=k=='work'?'block':'none';
 let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}
@@ -10,7 +10,7 @@ b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';document.body.classList.add('editing');$('player').hidden=false;window.scrollTo({top:0,behavior:'smooth'});
-$('burn').disabled=$('mp3').disabled=$('ff').disabled=$('whisper').disabled=$('groq').disabled=false;audioBlob=null;decoded=null;say('Loaded '+f.name+' — ab Gemini / Groq / Whisper dabao')}};
+$('final').disabled=$('groq').disabled=false;audioBlob=null;decoded=null;words=[];say('Loaded '+f.name+' — ab Groq transcribe dabao')}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -28,6 +28,14 @@ document.querySelectorAll('#tl i').forEach(e=>e.remove());
 cues.forEach((c,i)=>{let e=document.createElement('i');e.style.left=c[0]/d*100+'%';e.style.width=(c[1]-c[0])/d*100+'%';
 e.title=c[2];e.onclick=()=>vid.currentTime=c[0];$('tl').append(e)})};
 vid.onloadedmetadata=tl;$('tl').onclick=e=>{if(e.target.id=='tl'&&vid.duration)vid.currentTime=e.offsetX/$('tl').clientWidth*vid.duration};
+const regroup=()=>{let n=+$('wps').value||5;
+ if(!words.length&&cues.length)cues.forEach(c=>{let w=c[2].split(/\s+/).filter(Boolean),p=(c[1]-c[0])/Math.max(1,w.length);
+  w.forEach((x,i)=>words.push([c[0]+i*p,c[0]+(i+1)*p,x]))});
+ if(!words.length)return;cues=[];
+ for(let i=0;i<words.length;i+=n){let w=words.slice(i,i+n);
+  cues.push([w[0][0],w[w.length-1][1],w.map(x=>x[2]).join(' ')])}
+ render();say('Words on screen: '+n+' — '+cues.length+' lines')};
+$('wps').onchange=regroup;
 $('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
 vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
@@ -38,20 +46,18 @@ k=Math.min(w.length-1,(t-c[0])/(c[1]-c[0]||1)*w.length|0);
 cap.innerHTML=w.map((s,j)=>`<span${j==k?` style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
 $('make').onclick=()=>{let w=$('tx').value.trim().split(/\s+/).filter(Boolean);
 if(!w.length)return say('Paste transcript first');
-let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;cues=[];
-for(let i=0;i<w.length;i+=5)cues.push([i*p,Math.min(d,(i+5)*p),w.slice(i,i+5).join(' ')]);
-render();say(cues.length+' lines')};
+let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;
+words=w.map((x,i)=>[i*p,(i+1)*p,x]);cues=[];regroup()};
 const pt=s=>s.trim().replace(',','.').split(':').reduce((a,v)=>a*60+ +v,0);
 $('imp').onchange=async e=>{let f=e.target.files[0];if(!f)return;let x=await f.text();
 if(!x.includes('-->')){$('tx').value=x;return $('make').click()}
 cues=x.split(/\n\s*\n/).flatMap(b=>{let m=b.match(/([\d:,.]+)\s*-->\s*([\d:,.]+)/);
 return m?[[pt(m[1]),pt(m[2]),b.split('\n').filter(l=>!l.includes('-->')&&!/^\d+$|^WEBVTT/.test(l.trim())).join(' ')]]:[]});
-render();say(cues.length+' imported')};
+words=[];regroup();say(cues.length+' imported')};
 const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));
 a.download=n;a.click()};
 $('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
-$('vtt').onclick=()=>dl('captions.vtt','WEBVTT\n\n'+cues.map(c=>`${fmt(c[0]).replace(',','.')} --> ${fmt(c[1]).replace(',','.')}\n${c[2]}\n`).join('\n'));
-$('burn').onclick=async()=>{let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
+const burnWebM=async()=>{let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
 let x=cv.getContext('2d'),s=cv.captureStream(30);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
 let mr=new MediaRecorder(s),ch=[];mr.ondataavailable=e=>ch.push(e.data);
@@ -105,10 +111,9 @@ const audioOnly=async()=>{if(audioBlob)return audioBlob;
   if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
  catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
 const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi hota — user key se direct
- const prompt=body.analyze?`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
-Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`:`Return ONLY JSON: {"cues":[[startSec,endSec,"line"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
-Transcribe speech with accurate timings (Hinglish as spoken), short caption lines max 5 words.${body.text?' Transcript: '+body.text:''}`;
- const parts=[{text:prompt}];if(body.data)parts.push({inline_data:{mime_type:body.mime||'audio/wav',data:body.data}});
+ const prompt=`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
+Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`;
+ const parts=[{text:prompt}];
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
   {method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
@@ -123,29 +128,7 @@ const geminiAnalyze=async text=>{ // Pipeline: Groq timings rakho, Gemini sirf a
  let j=await r.json().catch(()=>null);
  if(!r.ok||!j||j.error)throw Error('Gemini key Settings me add karo analyze ke liye');
  return j};
-$('gem').onclick=async()=>{let body={};
- if(file){say('Gemini working…');
-  try{let a=await audioOnly();body={data:await b64(a),mime:a.type||'audio/wav'};say('Gemini transcribing audio…')}
-  catch(e){if(file.size>15e6)return say('Gemini: audio extract fail ('+e.message+') — Groq ya Whisper try karo');
-   body={data:await b64(file),mime:file.type||'video/mp4'}}}
- else if($('tx').value.trim()){say('Gemini analyzing…');body={text:$('tx').value}}
- else return say('Upload video or paste transcript first');
- try{let key=store.get(),j;
-  if(key)j=await geminiDirect(key,body);
-  else{let r=await fetch('/.netlify/functions/gemini',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-   j=await r.json().catch(()=>null);
-   if(!r.ok||!j)throw Error('Settings me apni Gemini key add karo (is site pe backend nahi hai), ya Groq/Whisper use karo');
-   if(j.error)throw Error(j.error)}
-  if(j.cues?.length){cues=j.cues.map(c=>[+c[0]||0,+c[1]||(+c[0]||0)+2,String(c[2]||'')]).filter(c=>c[2]);render()}
-  $('analysis').textContent=j.analysis?Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n'):'';
-  say(cues.length?'Gemini done: '+cues.length+' lines':'Gemini: koi speech nahi mili — Groq/Whisper try karo')}
- catch(e){say('Gemini: '+e.message)}};
 
-$('mp3').onclick=async()=>{if(!file)return say('Upload video first');
- try{let a=await audioOnly(),x=document.createElement('a'),ext=a.type.includes('wav')?'.wav':a.type.includes('mp4')?'.m4a':'.webm';
-  x.href=URL.createObjectURL(a);x.download=file.name.replace(/\.[^.]+$/,'')+ext;x.click();
-  say('Audio downloaded ('+ext.slice(1)+') — Gemini/Groq same audio use karte hain')}
- catch(e){say('Converter: '+e.message)}};
 
 $('fs').onclick=e=>{e.stopPropagation();document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()};
 
@@ -160,14 +143,13 @@ return `[Script Info]\nTitle: Caption MVP\nScriptType: v4.00+\nPlayResX: 720\nPl
 cues.map(c=>{let w=c[2].replace(/[{}]/g,'').split(/\s+/).filter(Boolean),
 kf=Math.max(1,Math.round((c[1]-c[0])*100/Math.max(1,w.length)));
 return `Dialogue: 0,${at(c[0])},${at(c[1])},Cap,,0,0,0,,`+w.map(x=>`{\\kf${kf}}${x}`).join(' ')}).join('\n')+'\n'}
-$('ass').onclick=()=>cues.length?(dl('captions.ass',makeASS()),say('ASS exported — karaoke \\kf per word')):say('No captions yet');
 
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
 let ffm,fflog='';
-$('ff').onclick=async()=>{if(!file)return say('Upload video first');
-if(!cues.length)return say('No captions yet — Gemini/Whisper first');
-$('ff').disabled=true;
+$('final').onclick=async()=>{if(!file)return say('Upload video first');
+if(!cues.length)return say('No captions yet — pehle Groq transcribe karo');
+$('final').disabled=true;
 try{if(!ffm){say('FFmpeg loading (~31MB first time)…');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js');
@@ -187,37 +169,15 @@ try{if(!ffm){say('FFmpeg loading (~31MB first time)…');
  let data=await ffm.readFile('out.mp4'),a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));
  a.download='captioned.mp4';a.click();$('prog').textContent='Done';say('FFmpeg MP4 done')}
-catch(e){say('FFmpeg failed: '+e.message+' — use WebM burn or ASS + desktop FFmpeg')}
-$('ff').disabled=false};
+catch(e){say('MP4 fail — WebM final video bana raha hai…');try{await burnWebM()}catch(e2){say('Final video fail: '+e2.message)}}
+$('final').disabled=false};
 
-let asr;
-$('whisper').onclick=async()=>{if(!file)return say('Upload video first');
-$('whisper').disabled=true;
-try{say('Whisper loading model (~40MB first time)…');
- if(!asr){let {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0');
-  asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',
-   {progress_callback:p=>p.status=='progress'&&say('Whisper model '+Math.round(p.progress||0)+'%')})}
- say('Whisper transcribing in browser…');
- let buf;try{buf=await decodeAudio()}
- catch{let AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
-  try{buf=await ctx.decodeAudioData(await (await audioOnly()).arrayBuffer())}finally{ctx.close()}}
- let off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),
- src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
- let audio=(await off.startRendering()).getChannelData(0);
- let out=await asr(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true});
- cues=[];(out.chunks||[{timestamp:[0,buf.duration],text:out.text}]).forEach(ch=>{
-  let[s,e]=ch.timestamp,w=(ch.text||'').trim().split(/\s+/).filter(Boolean);
-  e=e??s+Math.max(1,w.length/2.4);let p=(e-s)/Math.max(1,w.length);
-  for(let i=0;i<w.length;i+=5)cues.push([s+i*p,Math.min(e,s+(i+5)*p),w.slice(i,i+5).join(' ')])});
- render();say('Whisper done: '+cues.length+' lines (tiny model — check names)')}
-catch(e){say('Whisper failed: '+e.message+' — use Gemini')}
-$('whisper').disabled=false};
 
 // Settings: user Gemini key, localStorage only (like CareerMatch)
 const store={get(){try{return localStorage.getItem('cap_gemini_key')}catch{return null}},
  set(v){try{localStorage.setItem('cap_gemini_key',v);return true}catch{return false}},
  del(){try{localStorage.removeItem('cap_gemini_key')}catch{}}};
-const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — add your Gemini key, or use Whisper (no key).';
+const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — Gemini analyze ke liye key add karo (optional).';
 $('gear').onclick=()=>{$('settings').hidden=!$('settings').hidden;keyState()};
 $('savekey').onclick=()=>{const k=$('apikey').value.trim();
  if(!k)return $('keystate').textContent='Paste a key first.';
@@ -261,7 +221,7 @@ $('groq').onclick=async()=>{if(!file)return say('Upload video first');
   gprog(20,'Groq ready','Audio ready — upload shuru');
   say('Groq Whisper transcribing…');
   let fd=new FormData();
-  if(a.size>25e6)throw Error('audio 25MB se bada hai Groq free limit — chhoti clip ya Whisper use karo');
+  if(a.size>25e6)throw Error('audio 25MB se bada hai Groq free limit — chhoti clip use karo');
   fd.append('file',a,a===file?file.name:'audio.'+(a.type.includes('wav')?'wav':a.type.includes('mp4')?'m4a':'webm'));
   fd.append('model','whisper-large-v3-turbo');
   fd.append('response_format','verbose_json');
@@ -276,13 +236,12 @@ $('groq').onclick=async()=>{if(!file)return say('Upload video first');
   fd.append('timestamp_granularities[]','segment');
   let j=await groqUpload(fd,key);
   gprog(92,'Groq done','Captions bana raha hai');
-  cues=[];
-  if(j.words?.length){for(let i=0;i<j.words.length;i+=5){let w=j.words.slice(i,i+5);
-   cues.push([w[0].start,w[w.length-1].end,w.map(x=>x.word.trim()).join(' ')])}}
-  else if(j.segments?.length)cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);
+  cues=[];words=[];
+  if(j.words?.length){words=j.words.map(w=>[w.start,w.end,w.word.trim()]).filter(w=>w[2]);regroup()}
+  else if(j.segments?.length){cues=j.segments.map(s=>[s.start,s.end,(s.text||'').trim()]).filter(c=>c[2]);regroup()}
   else if(j.text){$('tx').value=j.text;$('make').click()}
   if(!cues.length)throw Error('Groq returned no captions');
-  render();gprog(96,'Gemini analyze…','Groq transcript par analysis');
+  gprog(96,'Gemini analyze…','Groq transcript par analysis');
   say('Groq done: '+cues.length+' lines — Gemini analyze kar raha…');
   try{let j=await geminiAnalyze(cues.map(c=>c[2]).join(' '));
    if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
