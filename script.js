@@ -443,7 +443,7 @@ const progBar=(pre,t0,pct,label,step,cls='')=>{let p=$(pre+'prog');if(!p)return;
  pct=Math.max(0,Math.min(100,Math.round(pct)));p.setAttribute('aria-valuenow',pct);
  $(pre+'pfill').style.width=pct+'%';$(pre+'ppct').textContent=pct+'%';
  $(pre+'plabel').textContent=label;$(pre+'pstep').textContent=step+(t0?' · '+((Date.now()-t0)/1e3).toFixed(0)+'s':'');
- liveProg={pre,t0,pct,label,step,cls};liveLine();
+ liveProg={pre,t0,pct,label,step,cls};liveLine();if(typeof ocSync=='function')ocSync(pre,pct,cls);
  clearInterval(liveTimer);
  if(cls!='done'&&cls!='err')liveTimer=setInterval(liveLine,500)}; // elapsed har 0.5s tick
 const gprog=(pct,label,step,cls='')=>progBar('g',gpT0,pct,label,step,cls);
@@ -552,19 +552,25 @@ const ocRender=()=>{$('ocsteps').innerHTML=OCSTEPS.map((t,i)=>'<li data-i='+i+'>
 const ocStep=(i,state)=>{let li=$('ocsteps').children[i];if(!li)return;li.className=state;
  li.querySelector('i').textContent=state=='done'?'✓':state=='err'?'✕':state=='skip'?'◌':'';
  if(state=='active')$('oclabel').textContent=(i+1)+'/7 '+OCSTEPS[i]};
+let ocActive=false,ocRange=null,ocShown=0;
 const ocProg=(pct,label,cls='')=>{let p=$('ocpop');p.hidden=false;p.className='show '+cls;
- $('ocfill').style.width=pct+'%';$('ocpct').textContent=pct+'%';if(label)$('oclabel').textContent=label;
- clearInterval(ocTimer)};
-const ocWait=(from,to)=>{ocProg(from);let p=from;
- ocTimer=setInterval(()=>{p=Math.min(to,p+1);$('ocfill').style.width=p+'%';$('ocpct').textContent=p+'%'},800)};
+ pct=Math.max(0,Math.min(100,Math.round(pct)));ocShown=Math.max(cls?0:ocShown,pct);if(cls)ocShown=pct;
+ $('ocfill').style.width=ocShown+'%';$('ocpct').textContent=ocShown+'%';$('octrack').setAttribute('aria-valuenow',ocShown);
+ if(label)$('oclabel').textContent=label;clearInterval(ocTimer)};
+// Real %: transcribe/enhance (gprog) aur export (eprog) ke asli pct ko overall me map karo, fake timer nahi
+const ocSync=(pre,pct,cls)=>{if(!ocActive||!ocRange||ocRange[2]!=pre)return;
+ let[from,to]=ocRange;ocProg(from+(to-from)*Math.min(100,pct)/100)};
+const ocWait=(from,to,pre='g')=>{ocRange=[from,to,pre];ocProg(from)};
+addEventListener('beforeunload',e=>{if(ocActive){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(ocActive&&document.hidden)$('ocpop').classList.add('warnflash')});
 const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
 $('occlose').onclick=$('ocok').onclick=()=>$('ocsummary').hidden=true;
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
- let btn=$('oneclick');btn.disabled=true;ocRender();$('ocsummary').hidden=true;
+ let btn=$('oneclick');btn.disabled=true;ocActive=true;ocShown=0;ocRender();$('ocsummary').hidden=true;
  try{ocStep(0,'active');ocWait(5,40);
   let ok=await($('engine').value=='groq'?groqFlow():geminiFlow());
   if(!ok||!cues.length){ocStep(0,'err');ocProg(100,'1/7 ✕ Transcribe fail — Settings/API key check karo','err');
-   setTimeout(()=>$('ocpop').hidden=true,3500);btn.disabled=false;return}
+   ocActive=false;ocRange=null;setTimeout(()=>$('ocpop').hidden=true,3500);btn.disabled=false;return}
   ocStep(0,'done');
   ocStep(1,'active');ocWait(45,65);
   let enh=store.get()?await enhanceFlow():false;
@@ -583,7 +589,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   await ocPause(450);ocStep(4,'done');
   $('final').disabled=false;$('final').classList.add('ready');
   let ex=$('exportCard');if(ex)ex.open=true;
-  ocStep(5,'active');ocWait(88,99);
+  ocStep(5,'active');ocWait(86,99,'e');
   let fok=await $('final').onclick();
   ocStep(5,fok?'done':'err');
   ocStep(6,fok?'active':'err');ocProg(100);
@@ -592,6 +598,6 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
   $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
-  setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},900)}
- catch(e){ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
+  ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;$('ocsummary').hidden=false;$('ocok').focus()},900)}
+ catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
  btn.disabled=false};

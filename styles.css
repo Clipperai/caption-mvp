@@ -248,3 +248,22 @@ body:not(.editing) #bar,body:not(.editing) #exportCard{display:none}
 #ocsteps li.skip{color:#a5b4fc}#ocsteps li.err{color:#fca5a5}#ocsteps li.err i{border-color:#ef4444;background:#ef4444;color:#fff;font-weight:900}
 @keyframes ocspin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#ocsteps li.active i{animation:none}}
+
+/* Warning popup: proper color grading amber->orange->red + warning sign */
+#ocpop{border:1px solid transparent;background:linear-gradient(#10101cf5,#10101cf5) padding-box,linear-gradient(135deg,#facc15,#f97316 55%,#ef4444) border-box}
+#ocwarn{display:flex;gap:11px;align-items:center;margin:0 0 13px;padding:11px 12px;border-radius:13px;color:#fff7ed;background:linear-gradient(120deg,#713f12,#9a3412 55%,#7f1d1d);border:1px solid #fbbf2488;box-shadow:inset 0 1px 0 #ffffff2e,0 8px 22px #7f1d1d55}
+#ocwarn>span{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#fde047,#f59e0b);color:#451a03;font-size:22px;font-weight:900;box-shadow:0 0 0 3px #facc1533,0 6px 16px #0007;animation:ocwarnpulse 1.4s ease-in-out infinite}
+#ocwarn b{display:block;font-size:15px;letter-spacing:.01em}
+#ocwarn small{display:block;margin-top:2px;color:#ffedd5;font-size:12px;line-height:1.35}
+#ocpop.done #ocwarn,#ocpop.err #ocwarn{display:none}
+#ocpop.warnflash #ocwarn{animation:ocwarnflash .5s ease 3}
+@keyframes ocwarnpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+@keyframes ocwarnflash{50%{filter:brightness(1.65)}}
+/* Dynamic progress: real % + moving stripes */
+#ocpct{font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+#ocfill{transition:width .45s cubic-bezier(.22,1,.36,1);background:linear-gradient(90deg,#facc15,#f97316,#db2777,#22c55e);background-size:200% 100%;animation:ocflow 1.6s linear infinite;position:relative;overflow:hidden}
+#ocfill::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff38 0 10px,transparent 10px 20px);animation:ocstripes .8s linear infinite}
+#ocpop.done #ocfill{animation:none;background:#22c55e}#ocpop.err #ocfill{animation:none;background:#ef4444}
+@keyframes ocflow{to{background-position:200% 0}}
+@keyframes ocstripes{to{transform:translateX(24px)}}
+@media(prefers-reduced-motion:reduce){#ocwarn>span,#ocfill,#ocfill::after,#ocpop.warnflash #ocwarn{animation:none}}
