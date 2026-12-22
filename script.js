@@ -40,7 +40,7 @@ colorpop:{upper:1,weight:900,fx:'pop'},popsnap:{upper:1,activeScale:1.2,fx:'boun
 blockdrop:{upper:1,block:1,fx:'bounce'},blurslide:{fx:'blurslide'},
 lumen:{upper:1,weight:300,spacing:.3,glow:1,fx:'fade'},halation:{italic:1,glow:1,fx:'glow'},
 voltage:{upper:1,italic:1,stroke:.06,fx:'shake'},hero:{upper:1,weight:900,spacing:.05,alpha:.85,fx:'pop'}};
-const styleAt=t=>{let m=manual.filter(x=>x.kind=='style'&&x.t<=t+.001).sort((a,b)=>b.t-a.t)[0];return m?m.val:(cap.dataset.base||cap.className||'bold')};
+const styleAt=t=>{let f=manual.filter(x=>x.kind=='style'&&x.full).at(-1);if(f)return f.val;let m=manual.filter(x=>x.kind=='style'&&x.t<=t+.001).sort((a,b)=>b.t-a.t)[0];return m?m.val:(cap.dataset.base||cap.className||'bold')};
 const capSpec=st0=>{let st=st0||styleAt(vid.currentTime||0);return{st,size:cfg.size*720/260,weight:800,
 font:'system-ui',col:cfg.col,hl:cfg.hl,pos:cfg.pos,...CAPSTYLES[st],fx:cfg.fx!='auto'?cfg.fx:(CAPSTYLES[st]||{}).fx}};
 const capWords=c=>{let w=c[2].split(/\s+/).filter(Boolean);return capSpec(styleAt(c[0])).upper?w.map(x=>x.toUpperCase()):w};
@@ -78,7 +78,7 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
   <select id=tlsfx aria-label="SFX"><option>pop</option><option>whoosh</option><option>click</option><option>ding</option></select><button type=button data-add=sfx>+ SFX</button>
   <button type=button id=tldel>🗑 Delete</button><label>Words <select id=tlwps aria-label="Words on screen">${[1,2,3,4,5,6,8].map(n=>`<option ${n==cfg.wps?'selected':''}>${n}</option>`).join('')}</select></label><label>Zoom <input id=tlzoom type=range min=1 max=6 step=.5 value=1 aria-label="Timeline zoom"></label></div>
   <div class=tlscroll><div class=tlinner><div class=tlruler></div><div class=tllanes><div id=play></div></div></div></div>
-  <small class=tlhint>Playhead par add karo · clip drag = move · click = select/seek · auto beats One Click rules se</small>`;
+  <small class=tlhint>Caption / Template / Effect = poori timeline · SFX = playhead par · clip drag = move</small>`;
   box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addClip(b.dataset.add));
   box.querySelector('#tldel').onclick=delClip;
   box.querySelector('#tlzoom').oninput=e=>{tlZoom=+e.target.value;tl()};
@@ -113,16 +113,26 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
   if(b.tr&&!mf)clip(le,b.t,.5,'🎬 '+b.tr+(b.why?' · AI':' · auto'),'trclip',null,null);
   if(b.sfx&&!ms)clip(ls,b.t,.5,'♪ '+b.sfx+(b.why?' · AI':' · auto'),'sfxclip',null,null)});
  manual.forEach((m,i)=>{let sel={type:'manual',i};
-  if(m.kind=='style')clip(le,m.t,1.4,'🎨 '+m.val,'styleclip',sel,nt=>m.t=nt);
-  else if(m.kind=='effect')clip(le,m.t,1.1,'✦ '+m.val,sel?'fxclip man':'fxclip',sel,nt=>m.t=nt);
+  if(m.kind=='style')clip(le,m.full?0:m.t,m.full?d:1.4,'🎨 '+m.val+(m.full?' · full timeline':''),'styleclip',sel,m.full?null:nt=>m.t=nt);
+  else if(m.kind=='effect')clip(le,m.full?0:m.t,m.full?d:1.1,'✦ '+m.val+(m.full?' · full timeline':''),'fxclip man',sel,m.full?null:nt=>m.t=nt);
   else clip(ls,m.t,.6,'♪ '+m.val,'sfxclip man',sel,nt=>m.t=nt)});
  let tt=$('tltime');if(tt)tt.textContent=(vid.currentTime||0).toFixed(1)+'s / '+d.toFixed(1)+'s';
  let ph=$('play');if(ph&&d)ph.style.left='calc(var(--tlabel) + (100% - var(--tlabel)) * '+(vid.currentTime||0)/d+')'};
 const addClip=kind=>{let t=vid.currentTime||0;
- if(kind=='caption'){cues.push([t,t+2,'New caption']);cues.sort((a,b)=>a[0]-b[0]);selClip={type:'cue',i:cues.findIndex(c=>c[0]==t)}}
- else{let val=kind=='style'?$('tlstyle').value:kind=='effect'?$('tleffect').value:$('tlsfx').value;
-  manual.push({t,kind,val});manual.sort((a,b)=>a.t-b.t);selClip={type:'manual',i:manual.findIndex(m=>m.t==t&&m.kind==kind)}}
- render();say('✅ '+kind+' clip playhead par add — '+t.toFixed(1)+'s')};
+ // Caption = real transcription, poori timeline. Fake 2s clip nahi.
+ if(kind=='caption'){if(!file)return say('Pehle video upload karo');
+  if(!cues.length){say('Real captions ke liye transcribe ho raha hai — poori timeline par aayenge');$('transcribe').click();return}
+  render();return say('✅ Real captions poori timeline par hain — '+cues.length+' lines')}
+ let val=kind=='style'?$('tlstyle').value:kind=='effect'?$('tleffect').value:$('tlsfx').value;
+ if(kind=='sfx'){manual.push({t,kind,val});manual.sort((a,b)=>a.t-b.t);
+  selClip={type:'manual',i:manual.indexOf(manual.find(m=>m.t==t&&m.kind==kind))};
+  render();return say('✅ SFX playhead par add — '+t.toFixed(1)+'s')}
+ // Template / Effect = poori timeline (purana full hata kar naya full)
+ manual=manual.filter(m=>m.kind!=kind);
+ if(kind=='style'){cap.dataset.base=val;cap.className=val;lastCap=''}
+ else if(val=='fade'||val=='flash'||val=='slide')cfg.trans=val;else cfg.zoom=val;
+ manual.push({t:0,kind,val,full:1});selClip={type:'manual',i:manual.length-1};
+ render();style();say('✅ '+(kind=='style'?'Template':'Effect')+' poori timeline par laga — '+val)};
 const delClip=()=>{if(!selClip)return say('Pehle timeline clip select karo');
  if(selClip.type=='cue')cues.splice(selClip.i,1);else manual.splice(selClip.i,1);
  selClip=null;render();say('🗑 Clip delete ho gaya')};
@@ -157,7 +167,7 @@ const beats=()=>{let{zoom,tr,sfx}=vfx(),cs=[...cues].sort((a,b)=>a[0]-b[0]);
   if(gap>=.7||/[.?!]\s*$/.test(prev[2]))add(c[0],'topic');
   else if(EMPH.test(c[2])||CAPS.test(c[2]))add(c[0],'emphasis');
   else if(c[0]-last>=7)add(c[0],'emphasis')}} // lamba flat hissa: ek punch, har caption par nahi
- manual.forEach(m=>{if(m.kind=='style')return;let b=out.find(x=>Math.abs(x.t-m.t)<.05);
+ manual.forEach(m=>{if(m.kind=='style'||m.full)return;let b=out.find(x=>Math.abs(x.t-m.t)<.05);
   if(!b){b={t:m.t,kind:'manual',zoom:null,tr:null,sfx:null};out.push(b)}
   if(m.kind=='sfx')b.sfx=m.val;
   else if(m.val=='crash'||m.val=='punch'||m.val=='auto')b.zoom=m.val=='auto'?'punch':m.val;
@@ -200,7 +210,7 @@ vid.addEventListener('play',()=>{cancelAnimationFrame(vfxRaf);lastT=vid.currentT
 vid.addEventListener('pause',()=>{cancelAnimationFrame(vfxRaf);vid.style.transform='';$('vfxo').style.opacity=0});
 vid.addEventListener('seeked',()=>{lastT=vid.currentTime;if(vid.paused)vfxFrame()});
 
-$('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
+$('add').onclick=()=>addClip('caption');
 vid.ontimeupdate=()=>{let t=vid.currentTime,st=styleAt(t);if(cap.className!=st){cap.className=st;style();lastCap=''}i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
 [...document.querySelectorAll('#tl .clip.capclip')].forEach((e,j)=>e.classList.toggle('on',j==i));
@@ -753,10 +763,10 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   let enh=store.get()?await enhanceFlow():false;
   ocStep(1,enh?'done':'skip');
   ocStep(2,'active');ocProg(72);
-  cap.dataset.base='editorial';cap.className='editorial';lastCap='';
+  cap.dataset.base='editorial';cap.className='editorial';lastCap='';manual=manual.filter(m=>m.kind!='style');manual.push({t:0,kind:'style',val:'editorial',full:1});
   style();await ocPause(450);ocStep(2,'done');
   ocStep(3,'active');ocProg(80);
-  cfg.zoom='auto';cfg.trans='fade';cfg.sfx='pop';
+  cfg.zoom='auto';cfg.trans='fade';cfg.sfx='pop';manual=manual.filter(m=>m.kind!='effect');manual.push({t:0,kind:'effect',val:'auto',full:1});
   ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
   let aiPlan=await geminiEditPlan(); // fail -> rule beats fallback, rukta nahi
   if(vid.paused)vfxFrame();
