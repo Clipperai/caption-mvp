@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');
 // Caption/effect defaults — alag sections nahi, sab timeline toolbar se add hota hai
 const cfg={size:30,pos:14,col:'#ffffff',hl:'#facc15',fx:'auto',wps:3,zoom:'auto',trans:'fade',sfx:'pop'};
-try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v})}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1;
+try{['zoom','trans','sfx'].forEach(k=>{let v=localStorage.getItem('cap_'+k);if(v)cfg[k]=v})}catch{}let cues=[],words=[],file,audioBlob,manual=[],selClip=null,tlZoom=1,aiBeats=null;
 const shortErr=e=>{let m=String(e&&e.message||e||'');
  if(/high demand|overload|unavailable|quota|rate.?limit|429|503|resource_exhausted/i.test(m))return 'Model limit hit. Try again later.';
  if(/api.?key|invalid.*key|permission|unauthor|401|403/i.test(m))return 'Invalid API key. Settings check karo.';
@@ -47,7 +47,7 @@ style();
 let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
- file=f;audioBlob=null;decoded=null;words=[];manual=[];selClip=null;cues=[];cap.innerHTML='';$('analysis').hidden=true;$('q').value='';render();
+ file=f;audioBlob=null;decoded=null;words=[];manual=[];aiBeats=null;selClip=null;cues=[];cap.innerHTML='';$('analysis').hidden=true;$('q').value='';render();
  $('final').disabled=$('transcribe').disabled=false;let oc=$('oneclick');if(oc){oc.disabled=false;oc.classList.add('ready');let oh=$('ochint');if(oh)oh.textContent='Transcribe → Enhance → Editorial → Effects → Auto download';$('choose').after(oc);document.body.classList.remove('oc-running');$('ocpop').hidden=true;$('ocsummary').hidden=true;$('ocsteps').innerHTML=''}document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
@@ -107,9 +107,9 @@ const tl=()=>{let box=$('tl');if(!box)return;let d=tlDur(),bs=beats();
  cues.forEach((c,i)=>clip(lc,c[0],c[1]-c[0],c[2],'capclip',{type:'cue',i},nt=>{let w=c[1]-c[0];c[0]=nt;c[1]=nt+w}));
  let le=track('✨ Effects','te'),ls=track('🔊 SFX','ts');
  bs.forEach(b=>{let mf=manual.some(m=>m.kind=='effect'&&Math.abs(m.t-b.t)<.05),ms=manual.some(m=>m.kind=='sfx'&&Math.abs(m.t-b.t)<.05);
-  if(b.zoom&&!mf)clip(le,b.t,1.1,(b.zoom=='crash'?'⚡ Crash zoom':'🔍 Auto zoom')+' · auto','fxclip',null,null);
-  if(b.tr&&!mf)clip(le,b.t,.5,'🎬 '+b.tr+' · auto','trclip',null,null);
-  if(b.sfx&&!ms)clip(ls,b.t,.5,'♪ '+b.sfx+' · auto','sfxclip',null,null)});
+  if(b.zoom&&!mf)clip(le,b.t,1.1,(b.zoom=='crash'?'⚡ Crash zoom':'🔍 Auto zoom')+(b.why?' · AI':' · auto'),'fxclip',null,null);
+  if(b.tr&&!mf)clip(le,b.t,.5,'🎬 '+b.tr+(b.why?' · AI':' · auto'),'trclip',null,null);
+  if(b.sfx&&!ms)clip(ls,b.t,.5,'♪ '+b.sfx+(b.why?' · AI':' · auto'),'sfxclip',null,null)});
  manual.forEach((m,i)=>{let sel={type:'manual',i};
   if(m.kind=='style')clip(le,m.t,1.4,'🎨 '+m.val,'styleclip',sel,nt=>m.t=nt);
   else if(m.kind=='effect')clip(le,m.t,1.1,'✦ '+m.val,sel?'fxclip man':'fxclip',sel,nt=>m.t=nt);
@@ -141,6 +141,9 @@ const vfx=()=>({zoom:cfg.zoom,tr:cfg.trans,sfx:cfg.sfx});
 const EMPH=/\d|!|\?|\b(stop|never|always|secret|important|best|free|galti|dhyaan|dekho|suno|samjho|yaad|asli|badi|galat|sahi|trick|hack|warning|mat|nahi|kyun|kaise)\b/i;const CAPS=/\b[A-Z]{3,}\b/;
 const beats=()=>{let{zoom,tr,sfx}=vfx(),cs=[...cues].sort((a,b)=>a[0]-b[0]);
  let out=[],last=-9,topicN=0;
+ if(aiBeats&&aiBeats.length)out=aiBeats.map(b=>({t:b.t,kind:b.kind,why:b.why||'',
+  zoom:zoom=='none'?null:b.zoom,tr:tr=='none'?null:b.tr,sfx:sfx=='none'?null:b.sfx}));
+ else{
  const add=(t,kind)=>{if(t-last<2)return;last=t;
   out.push({t,kind,
    zoom:zoom=='none'||kind=='payoff'?null:kind=='hook'?'crash':'punch',
@@ -151,7 +154,7 @@ const beats=()=>{let{zoom,tr,sfx}=vfx(),cs=[...cues].sort((a,b)=>a[0]-b[0]);
   if(i==cs.length-1&&c[0]-cs[0][0]>=4){add(c[0],'payoff');continue}
   if(gap>=.7||/[.?!]\s*$/.test(prev[2]))add(c[0],'topic');
   else if(EMPH.test(c[2])||CAPS.test(c[2]))add(c[0],'emphasis');
-  else if(c[0]-last>=7)add(c[0],'emphasis')} // lamba flat hissa: ek punch, har caption par nahi
+  else if(c[0]-last>=7)add(c[0],'emphasis')}} // lamba flat hissa: ek punch, har caption par nahi
  manual.forEach(m=>{if(m.kind=='style')return;let b=out.find(x=>Math.abs(x.t-m.t)<.05);
   if(!b){b={t:m.t,kind:'manual',zoom:null,tr:null,sfx:null};out.push(b)}
   if(m.kind=='sfx')b.sfx=m.val;
@@ -356,6 +359,46 @@ const geminiAnalyze=async text=>{ // Pipeline: Groq timings rakho, Gemini sirf a
  let j=await r.json().catch(()=>null);
  if(!r.ok||!j||j.error)throw Error('API key Settings me add karo.');
  return j};
+// One Click Gemini edit plan: transcript pauses + video frames dekhkar beats.
+// Fail/no-key -> aiBeats=null, purane rule beats (fallback) chalte hain.
+const grabFrames=async()=>{let d=isFinite(vid.duration)?vid.duration:0;
+ if(!d||!objUrl)return[];
+ let n=Math.max(4,Math.min(6,Math.round(d/5))),v=document.createElement('video');
+ v.muted=true;v.playsInline=true;v.preload='auto';v.src=objUrl;
+ try{await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=rej;setTimeout(rej,4000)});
+  let c=document.createElement('canvas'),w=256,h=Math.max(144,Math.round(256*(v.videoHeight||1280)/(v.videoWidth||720)));
+  c.width=w;c.height=Math.min(456,h);let x=c.getContext('2d'),out=[];
+  for(let i=0;i<n;i++){let t=Math.min(d-.1,(i+.5)*d/n);
+   await new Promise(res=>{let done=()=>{v.removeEventListener('seeked',done);res()};
+    v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,2000)});
+   x.drawImage(v,0,0,c.width,c.height);
+   out.push({t:+t.toFixed(1),data:c.toDataURL('image/jpeg',.6).split(',')[1]})}
+  return out}
+ catch{return[]}finally{v.removeAttribute('src');v.load()}};
+const geminiEditPlan=async()=>{aiBeats=null;let key=store.get();
+ if(!key||!cues.length)return false;
+ try{let cs=[...cues].sort((a,b)=>a[0]-b[0]),d=tlDur(),frames=await grabFrames();
+  let pauses=[];for(let i=1;i<cs.length;i++){let g=cs[i][0]-cs[i-1][1];
+   if(g>=.45)pauses.push(cs[i][0].toFixed(1)+'s (gap '+g.toFixed(1)+'s)')}
+  let prompt=`You are a short-form video editor. Plan effect beats for a ${d.toFixed(1)}s vertical video.
+Transcript cues [start-end text]:\n`+cs.map(c=>'['+c[0].toFixed(1)+'-'+c[1].toFixed(1)+' '+c[2]+']').join('\n')+
+`\nPauses (speech gap, next line starts at): ${pauses.join(', ')||'none'}
+Frames below are labelled with their timestamp — use them to spot scene/shot changes, face/gesture emphasis, new on-screen object/text.
+Rules: hook beat near first line (crash+flash+whoosh). At a pause/topic shift use fade or slide + whoosh (alternate, no zoom or punch). Scene change in frames -> slide/fade+whoosh. Emphasis word/face/gesture -> punch+pop or click. Last line -> ding payoff. Max 1 beat per 2 seconds, max ${Math.max(3,Math.min(12,Math.round(d/4)))} beats, never same effect everywhere.
+Return ONLY JSON {"beats":[{"t":seconds,"kind":"hook|pause|scene|emphasis|topic|payoff","zoom":"crash|punch|null","tr":"fade|slide|flash|null","sfx":"whoosh|pop|click|ding|null","why":"3-5 words"}]}`;
+  let parts=[];frames.forEach(f=>{parts.push({text:'Frame at '+f.t+'s:'},
+   {inlineData:{mimeType:'image/jpeg',data:f.data}})});
+  let j=await geminiDirect(key,{prompt,parts});
+  let Z=['crash','punch'],T=['fade','slide','flash'],S=['whoosh','pop','click','ding'],
+   K=['hook','pause','scene','emphasis','topic','payoff'],out=[],last=-9;
+  (Array.isArray(j.beats)?j.beats:[]).map(b=>({t:+b.t,kind:K.includes(b.kind)?b.kind:'emphasis',
+    zoom:Z.includes(b.zoom)?b.zoom:null,tr:T.includes(b.tr)?b.tr:null,
+    sfx:S.includes(b.sfx)?b.sfx:null,why:String(b.why||'AI beat').slice(0,40)}))
+   .filter(b=>isFinite(b.t)&&b.t>=0&&b.t<d&&(b.zoom||b.tr||b.sfx))
+   .sort((a,b)=>a.t-b.t).forEach(b=>{if(b.t-last>=1.8&&out.length<12){out.push(b);last=b.t}});
+  if(out.length<2)return false;
+  aiBeats=out;return true}
+ catch(e){console.warn('Gemini edit plan fail, rule fallback:',e);aiBeats=null;return false}};
 
 
 // --- Editor player (CapCut-style): play/seek/frame/caption-jump/volume/speed/loop/guides/fullscreen ---
@@ -677,7 +720,7 @@ $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
 
 // One Click AI Edit: live checklist, har step ek-ek tick
 let ocTimer;
-const OCSTEPS=['Transcribing…','Enhancing transcription…','Caption template lag raha hai — Editorial','Video effects dal rahe hain…','Timeline captions ready kar rahe hain…','Exporting final video…','Ready to download'];
+const OCSTEPS=['Transcribing…','Enhancing transcription…','Caption template lag raha hai — Editorial','Gemini edit plan — pauses + frames dekh raha hai…','Timeline captions ready kar rahe hain…','Exporting final video…','Ready to download'];
 const ocRender=()=>{$('ocsteps').innerHTML=OCSTEPS.map((t,i)=>'<li data-i='+i+'><i>○</i><span>'+(i+1)+'/7 '+t+'</span></li>').join('')};
 const ocStep=(i,state)=>{let li=$('ocsteps').children[i];if(!li)return;li.className=state;
  li.querySelector('i').textContent=state=='done'?'✓':state=='err'?'✕':state=='skip'?'◌':'';
@@ -711,8 +754,9 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(3,'active');ocProg(80);
   cfg.zoom='auto';cfg.trans='fade';cfg.sfx='pop';
   ['zoom','trans','sfx'].forEach(k=>{try{localStorage.setItem('cap_'+k,cfg[k])}catch{}});
+  let aiPlan=await geminiEditPlan(); // fail -> rule beats fallback, rukta nahi
   if(vid.paused)vfxFrame();
-  await ocPause(450);ocStep(3,'done');
+  ocStep(3,'done');
   ocStep(4,'active');ocProg(86);render();
   let tl=$('cues').closest('details');if(tl)tl.open=true;
   await ocPause(450);ocStep(4,'done');
@@ -726,7 +770,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(6,fok?'done':'err');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga','✓ Effects editor beats par lage — Zoom · Fade · Pop SFX','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial caption template laga',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — '+cues.length+' lines',fok?'✓ Export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo'].map(x=>'<li>'+x+'</li>').join('');
   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
  catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
