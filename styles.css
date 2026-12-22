@@ -1,5 +1,5 @@
 *{box-sizing:border-box}body{margin:0;font:16px system-ui;background:radial-gradient(900px 500px at 15% -10%,#3b1470,transparent),radial-gradient(700px 400px at 100% 0,#083344,transparent),#07070f;color:#f4f4f8}
-header{display:flex;gap:14px;align-items:baseline;max-width:1180px;margin:auto;padding:18px 16px 0}header b{font-size:24px}header span{color:#a78bfa}header small{color:#9b9bb4}
+header{display:flex;gap:14px;align-items:baseline;max-width:1180px;margin:auto;padding:18px 16px 0}header b{font-size:24px}header span{color:#a78bfa}header small{color:#9b9bb4}header nav{margin-left:auto}header nav a{color:#c4b5fd;text-decoration:none;font-weight:700}header nav a:hover{text-decoration:underline}
 main{display:grid;grid-template-columns:minmax(300px,430px)1fr;gap:18px;max-width:1180px;margin:auto;padding:16px}
 @media(max-width:820px){main{grid-template-columns:1fr}header small{display:none}}
 .left{position:sticky;top:14px;align-self:start}@media(max-width:820px){.left{position:static}}

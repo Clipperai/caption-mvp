@@ -1,6 +1,6 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP — Auto Captions</title>
 <link rel=stylesheet href=styles.css>
-<header><b>✦ Caption<span>MVP</span></b><small>Drop video → Gemini captions → export</small></header>
+<header><b>✦ Caption<span>MVP</span></b><small>Drop video → Gemini captions → export</small><nav><a href=#>Home</a></nav></header>
 <section class=hero><h1>Auto captions, <span>reel-ready.</span></h1><p>Drop video → Gemini word-timed captions → style → export.</p><div class=steps><b>1 Drop</b><b>2 Gemini</b><b>3 Style</b><b>4 Export</b></div></section>
 <main><section class=left><div id=stage class=small><video id=vid controls playsinline></video>
 <div id=drop><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></div><div id=cap class=bold></div><button id=fs title=Fullscreen aria-label=Fullscreen>⛶</button></div>
@@ -25,5 +25,5 @@
 <small>FFmpeg.wasm loads ~31MB first time, runs in browser — slow on long videos.</small></div>
 </section></main>
 <div id=bar><b>Export</b><button onclick="srt.click()">SRT</button><button class=alt onclick="vtt.click()">VTT</button><button onclick="burn.click()">⬇ Video</button><button class=alt onclick="ass.click()">ASS</button><button onclick="ff.click()">⬇ MP4</button></div>
-<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini + Whisper.</p></div><nav><a href=#>Home</a><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP · Videos stay in your browser — no upload to our server.</small></footer>
+<footer><div><b>✦ Caption<span>MVP</span></b><p>Auto captions, reel-ready. Gemini + Whisper.</p></div><nav><a href=https://github.com/Clipperai/caption-mvp target=_blank rel=noopener>GitHub</a></nav><small>© 2026 CaptionMVP · Videos stay in your browser — no upload to our server.</small></footer>
 <script src=script.js></script>
