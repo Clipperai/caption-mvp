@@ -164,17 +164,27 @@ const audioOnly=async()=>{if(audioBlob)return audioBlob;
  try{let b=await wavBlob(await decodeAudio());
   if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
  catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
+const GMODELS=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash','gemini-2.5-pro'];
+const gModel=(k,d)=>{try{let v=localStorage.getItem(k);return GMODELS.includes(v)?v:d}catch{return d}};
+const geminiCall=async(key,model,parts)=>{let r;
+ try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
+  {method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+   body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})})}
+ catch(e){e.retry=true;throw e}
+ let j=await r.json().catch(()=>({}));
+ if(!r.ok){let e=Error(j.error?.message||('Gemini '+r.status));e.retry=[408,429,500,502,503,504].includes(r.status)||/high demand|overload|unavailable|quota|rate|try again/i.test(e.message);throw e}
+ let t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+ try{return JSON.parse(t.replace(/^```json\s*|\s*```$/g,''))}catch{let e=Error('Gemini ne valid JSON nahi diya');e.retry=true;throw e}};
 const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi hota — user key se direct
  const prompt=body.prompt||`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`;
  const parts=[{text:prompt},...(body.parts||[])];
- let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-  {method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
-   body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
- let j=await r.json().catch(()=>({}));
- if(!r.ok)throw Error(j.error?.message||('Gemini '+r.status));
- let t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
- return JSON.parse(t.replace(/^```json\s*|\s*```$/g,''))};
+ const main=gModel('cap_gemini_model','gemini-2.5-flash'),fb=gModel('cap_gemini_fallback','gemini-2.5-flash-lite');
+ try{return await geminiCall(key,main,parts)}
+ catch(e){if(!e.retry||fb==main)throw e;
+  say('⚠ '+main+' busy/fail — fallback '+fb+' try kar raha hai…');
+  try{let j=await geminiCall(key,fb,parts);say('✅ Fallback '+fb+' se ho gaya');return j}
+  catch(e2){throw Error(main+': '+e.message+' | Fallback '+fb+': '+e2.message)}}};
 const geminiAnalyze=async text=>{ // Pipeline: Groq timings rakho, Gemini sirf analyze kare
  let key=store.get();
  if(key)return geminiDirect(key,{text,analyze:true});
@@ -263,6 +273,11 @@ $('savekey').onclick=()=>{const k=$('apikey').value.trim();
  $('apikey').value='';keyState()};
 $('apikey').onkeydown=e=>{if(e.key==='Enter')$('savekey').click()};
 $('clearkey').onclick=()=>{store.del();$('apikey').value='';keyState()};
+const modelState=()=>$('modelstate').textContent='Model: '+$('gmodel').value+' · Fallback: '+$('gfallback').value+' — high demand/fail par fallback auto try hoga.';
+$('gmodel').value=gModel('cap_gemini_model','gemini-2.5-flash');
+$('gfallback').value=gModel('cap_gemini_fallback','gemini-2.5-flash-lite');modelState();
+$('gmodel').onchange=e=>{try{localStorage.setItem('cap_gemini_model',e.target.value)}catch{}modelState();say('✅ Gemini model saved: '+e.target.value)};
+$('gfallback').onchange=e=>{try{localStorage.setItem('cap_gemini_fallback',e.target.value)}catch{}modelState();say('✅ Fallback model saved: '+e.target.value)};
 
 // Groq Whisper: user key localStorage only, audio extracted in browser, direct to Groq
 const gstore={get(){try{return localStorage.getItem('cap_groq_key')}catch{return null}},
