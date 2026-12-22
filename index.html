@@ -1,15 +1,16 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP — Auto Captions</title>
 <link rel=stylesheet href=styles.css>
-<header><b>✦ Caption<span>MVP</span></b><small>Drop video → Gemini captions → export</small><nav><a href=#>Home</a><button id=gear type=button aria-label=Settings>⚙ Settings</button></nav></header>
+<header><b>✦ Caption<span>MVP</span></b><small>Gemini + Whisper captions for reels</small><nav><a href=#>Home</a><button id=gear type=button aria-label=Settings>⚙ Settings</button></nav></header>
 <section id=settings hidden><b>Gemini API key</b><small>Your key stays in this browser (localStorage) — never stored on our backend. <a href=https://aistudio.google.com/apikey target=_blank rel=noopener>Get a free key</a></small><div class=linkrow><input id=apikey type=password placeholder="Paste your Gemini API key" autocomplete=off><button id=savekey type=button>Save</button><button id=clearkey class=alt type=button>Remove</button></div><small id=keystate></small></section>
-<section class=hero><span class=badge>✓ 100% Free · No Login · No Watermark</span><h1>Add Captions to Videos<br><span>Directly in Your Browser</span></h1><p>Upload a reel, auto-generate word-timed captions with Gemini or Whisper, style them, and export — free, no sign-up.</p>
-<div class=choose id=choose onclick="drop.click()"><i>⬆</i><b>Drop a video to start</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small><span>Choose Video</span></div>
-<div class=trust><b>✓ No watermark</b><b>✓ No login</b><b>✓ Browser-based</b><b>✓ SRT / VTT / ASS</b></div></section>
-<section class=sec><h2>How it works</h2><p>Three steps. Under a minute to start.</p><div class=grid>
-<div class=feat><em>01</em><h3>Drop your video</h3><p>Drag in a reel or tap Choose Video. Nothing uploads to our server.</p></div>
-<div class=feat><em>02</em><h3>Auto captions</h3><p>Gemini transcribe + analyze, or Whisper tiny in-browser — word-timed lines.</p></div>
-<div class=feat><em>03</em><h3>Style &amp; export</h3><p>Pick a style, tweak size and colors, export MP4, WebM, SRT, VTT or ASS.</p></div></div></section>
-<section class=sec><h2>Core features</h2><p>Only what CaptionMVP actually does today.</p><div class=grid>
+<section class=hero><div class=heroL><span class=badge>✦ For reel creators · No sign-up</span><h1>Captions that <span>pop.</span><br>Reels that stop thumbs.</h1><p>Drop a reel, get word-timed captions from Gemini or Whisper, style them your way, and export — right here.</p>
+<div class=choose id=choose onclick="drop.click()"><i>⬆</i><div><b>Drop your reel here</b><small>MP4 / MOV / WebM · 9:16 best · stays in your browser</small></div><span>Choose Video</span></div>
+<div class=trust><b>No watermark</b><b>5 styles</b><b>SRT · VTT · ASS</b><b>MP4 + WebM</b></div></div>
+<div class=phone aria-hidden=true><div class=phoneCap><mark>STOP</mark> SCROLLING.<br>THIS REEL TALKS.</div><small>Bold Pop · Karaoke · Neon · Boxed · Minimal</small></div></section>
+<section class=sec><h2>Reel in. Captions out.</h2><p>Three moves, no timeline wrestling.</p><div class=grid>
+<div class=feat><em>01</em><h3>1 · Drop the reel</h3><p>Drag in a reel or tap Choose Video. Nothing uploads to our server.</p></div>
+<div class=feat><em>02</em><h3>2 · Words, timed</h3><p>Gemini transcribe + analyze, or Whisper tiny in-browser — word-timed lines.</p></div>
+<div class=feat><em>03</em><h3>3 · Pop &amp; post</h3><p>Pick a style, tweak size and colors, export MP4, WebM, SRT, VTT or ASS.</p></div></div></section>
+<section class=sec><h2>What's inside</h2><p>Only what CaptionMVP actually does today — nothing padded.</p><div class=grid>
 <div class=feat><em>✦</em><h3>Gemini captions</h3><p>Transcribe + analyze: hook, fillers, silences and a tip.</p></div>
 <div class=feat><em>✦</em><h3>Whisper in browser</h3><p>No-key option with Whisper tiny, right on your device.</p></div>
 <div class=feat><em>✦</em><h3>5 caption styles</h3><p>Bold, Karaoke, Minimal, Boxed, Neon — size, position, colors.</p></div>
