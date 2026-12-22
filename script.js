@@ -9,12 +9,21 @@ b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'
 b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';document.body.classList.add('editing');$('player').hidden=false;window.scrollTo({top:0,behavior:'smooth'});
-$('final').disabled=$('transcribe').disabled=false;audioBlob=null;decoded=null;words=[];say('Loaded '+f.name+' — ab transcribe dabao')}};
-$('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
-i.onchange=()=>load(i.files[0]);i.click()};
-stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
-$('choose').ondragover=e=>e.preventDefault();$('choose').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+let objUrl;
+const load=f=>{if(!f)return;
+ if(f.type&&!f.type.startsWith('video/')&&!/\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name))return say('Video file select karo — MP4 / MOV / WebM');
+ file=f;audioBlob=null;decoded=null;words=[];
+ $('final').disabled=$('transcribe').disabled=false;
+ document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
+ say('✅ Loaded '+f.name+' — ab transcribe dabao');
+ try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
+ window.scrollTo({top:0,behavior:'smooth'})};
+const pick=()=>$('vfile').click();
+$('vfile').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+$('drop').onclick=pick;$('choose').onclick=pick;
+$('choose').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick()}};
+['dragover','drop'].forEach(ev=>addEventListener(ev,e=>e.preventDefault()));
+addEventListener('drop',e=>load(e.dataTransfer.files[0]));
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
 function render(){$('enhance').disabled=!cues.length;$('count').textContent=cues.length||'';$('cues').innerHTML='';
 if(!cues.length)$('cues').innerHTML='<p class=empty>No captions yet.</p>';tl();cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
@@ -27,7 +36,8 @@ const tl=()=>{let d=isFinite(vid.duration)&&vid.duration?vid.duration:Math.max(1
 document.querySelectorAll('#tl i').forEach(e=>e.remove());
 cues.forEach((c,i)=>{let e=document.createElement('i');e.style.left=c[0]/d*100+'%';e.style.width=(c[1]-c[0])/d*100+'%';
 e.title=c[2];e.onclick=()=>vid.currentTime=c[0];$('tl').append(e)})};
-vid.onloadedmetadata=tl;$('tl').onclick=e=>{if(e.target.id=='tl'&&vid.duration)vid.currentTime=e.offsetX/$('tl').clientWidth*vid.duration};
+vid.onloadedmetadata=()=>{tl();if(file)say('✅ Ready '+file.name+(vid.duration?' · '+Math.round(vid.duration)+'s':'')+' — ab transcribe dabao')};
+vid.onerror=()=>{if(file)say('✅ Loaded '+file.name+' — preview nahi chala, transcribe dabao')};$('tl').onclick=e=>{if(e.target.id=='tl'&&vid.duration)vid.currentTime=e.offsetX/$('tl').clientWidth*vid.duration};
 const regroup=()=>{let n=+$('wps').value||3;
  if(!words.length&&cues.length)cues.forEach(c=>{let w=c[2].split(/\s+/).filter(Boolean),p=(c[1]-c[0])/Math.max(1,w.length);
   w.forEach((x,i)=>words.push([c[0]+i*p,c[0]+(i+1)*p,x]))});
