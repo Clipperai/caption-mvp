@@ -797,15 +797,31 @@ const ocWait=(from,to,pre='g')=>{ocRange=[from,to,pre];ocProg(from)};
 addEventListener('beforeunload',e=>{if(ocActive){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(ocActive&&document.hidden)$('ocpop').classList.add('warnflash')});
 const ocPause=ms=>new Promise(r=>setTimeout(r,ms));
-// Tap-target mini game (One Click wait ke time): light hai — koi timer/loop nahi,
-// sirf click par score + transform se target move, export slow nahi hoga
-let ocgScore=0;
-const ocgMove=()=>{let b=$('ocgbox'),t=$('ocgtarget');if(!b||!t)return;
- let x=Math.random()*Math.max(0,b.clientWidth-48),y=Math.random()*Math.max(0,b.clientHeight-48);
- t.style.transform=`translate(${x}px,${y}px)`};
-$('ocgtarget').onclick=e=>{e.preventDefault();ocgScore++;$('ocgscore').textContent=ocgScore;ocgMove()};
-const ocgStart=()=>{ocgScore=0;$('ocgscore').textContent=0;$('ocgame').hidden=false;requestAnimationFrame(ocgMove)};
-const ocgStop=()=>{$('ocgame').hidden=true};
+// Snake mini game (One Click wait ke time, ChatGPT-style): chhota canvas,
+// 150ms tick sirf running me, stop par interval clear — export slow nahi hoga
+let ocgScore=0,ocgTimer=null;
+const ocgStart=()=>{ocgScore=0;$('ocgscore').textContent=0;$('ocgame').hidden=false;
+ const cv=$('ocsnake'),ctx=cv.getContext('2d'),W=24,H=10,C=cv.width/W;
+ let sn=[{x:8,y:5},{x:7,y:5},{x:6,y:5}],dir={x:1,y:0},next=dir,food={x:16,y:5};
+ const place=()=>{do{food={x:Math.random()*W|0,y:Math.random()*H|0}}while(sn.some(p=>p.x==food.x&&p.y==food.y))};
+ const draw=()=>{ctx.fillStyle='#0b0b14';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#ff3d68';ctx.beginPath();ctx.arc((food.x+.5)*C,(food.y+.5)*C,C*.36,0,7);ctx.fill();
+  sn.forEach((p,i)=>{ctx.fillStyle=i?'#22c55e':'#facc15';ctx.fillRect(p.x*C+1,p.y*C+1,C-2,C-2)})};
+ const turn=(x,y)=>{if(dir.x!=-x||dir.y!=-y)next={x,y}};
+ cv.onpointerdown=e=>{cv._x=e.clientX;cv._y=e.clientY};
+ cv.onpointerup=e=>{let dx=e.clientX-cv._x,dy=e.clientY-cv._y;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+  Math.abs(dx)>Math.abs(dy)?turn(dx>0?1:-1,0):turn(0,dy>0?1:-1)};
+ cv._turn=turn;place();draw();clearInterval(ocgTimer);
+ ocgTimer=setInterval(()=>{dir=next;let head={x:sn[0].x+dir.x,y:sn[0].y+dir.y};
+  if(head.x<0||head.y<0||head.x>=W||head.y>=H||sn.some(p=>p.x==head.x&&p.y==head.y)){
+   sn=[{x:8,y:5},{x:7,y:5},{x:6,y:5}];dir=next={x:1,y:0};place();draw();return}
+  sn.unshift(head);
+  if(head.x==food.x&&head.y==food.y){ocgScore++;$('ocgscore').textContent=ocgScore;place()}else sn.pop();
+  draw()},150)};
+const ocgStop=()=>{clearInterval(ocgTimer);ocgTimer=null;$('ocgame').hidden=true};
+addEventListener('keydown',e=>{if($('ocgame').hidden)return;
+ let k=e.key.toLowerCase(),m={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];
+ if(m&&$('ocsnake')._turn){e.preventDefault();e.stopPropagation();$('ocsnake')._turn(m[0],m[1])}},true);
 $('occlose').onclick=$('ocok').onclick=()=>{$('ocsummary').hidden=true;$('oneclick').focus()};addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('ocsummary').hidden)$('ocok').click();else if(!$('settings').hidden)$('gear').click()});
 $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
  let btn=$('oneclick');btn.disabled=true;ocActive=true;document.body.classList.add('oc-running');ocShown=0;ocRender();$('ocsummary').hidden=true;
@@ -843,7 +859,7 @@ $('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
   ocStep(6,fok?'done':'err');
   ocProg(100,fok?'7/7 ✓ Ready to download — auto download ho gaya':'7/7 ✕ Download fail — .srt try karo',fok?'done':'err');
   if(fok)say('✅ One Click AI Edit done — Final video auto download ho gaya');
-  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial template + word highlight + default center position — poori timeline',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — real captions poori timeline, '+cues.length+' lines',fok?'✓ Fast export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo',...(ocgScore?['🎯 Tap game score: '+ocgScore]:[])].map(x=>'<li>'+x+'</li>').join('');
+  $('occhecks').innerHTML=['✓ Transcribe done — '+cues.length+' caption lines',enh?'✓ Gemini enhance done':'◌ Enhance skip (key nahi)','✓ Editorial template + word highlight + default center position — poori timeline',aiPlan?'✓ Gemini edit plan — pauses + frames se '+aiBeats.length+' beats (fade/slide/zoom/SFX)':'◌ Gemini plan nahi bana — rule beats fallback lage','✓ Timeline captions ready — real captions poori timeline, '+cues.length+' lines',fok?'✓ Fast export done':'✕ Export fail',fok?'✓ Ready to download — auto download ho gaya':'✕ Download fail — .srt try karo',...(ocgScore?['🐍 Snake game score: '+ocgScore]:[])].map(x=>'<li>'+x+'</li>').join('');
   ocActive=false;ocRange=null;setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running');$('ocsummary').hidden=false;$('ocok').focus()},900)}
  catch(e){ocActive=false;ocRange=null;ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>{$('ocpop').hidden=true;ocgStop();document.body.classList.remove('oc-running')},3500)}
  btn.disabled=false};
