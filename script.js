@@ -10,13 +10,13 @@ b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
 const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';document.body.classList.add('editing');$('player').hidden=false;window.scrollTo({top:0,behavior:'smooth'});
-$('final').disabled=$('groq').disabled=false;audioBlob=null;decoded=null;words=[];say('Loaded '+f.name+' — ab Groq transcribe dabao')}};
+$('final').disabled=$('transcribe').disabled=false;audioBlob=null;decoded=null;words=[];say('Loaded '+f.name+' — ab transcribe dabao')}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
 $('choose').ondragover=e=>e.preventDefault();$('choose').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
-function render(){$('count').textContent=cues.length||'';$('cues').innerHTML='';
+function render(){$('enhance').disabled=!cues.length;$('count').textContent=cues.length||'';$('cues').innerHTML='';
 if(!cues.length)$('cues').innerHTML='<p class=empty>No captions yet.</p>';tl();cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
 d.innerHTML='<input><input><input><button class=alt>×</button>';
 let[a,b,t,x]=d.children;a.value=c[0].toFixed(1);b.value=c[1].toFixed(1);t.value=c[2];
@@ -28,7 +28,7 @@ document.querySelectorAll('#tl i').forEach(e=>e.remove());
 cues.forEach((c,i)=>{let e=document.createElement('i');e.style.left=c[0]/d*100+'%';e.style.width=(c[1]-c[0])/d*100+'%';
 e.title=c[2];e.onclick=()=>vid.currentTime=c[0];$('tl').append(e)})};
 vid.onloadedmetadata=tl;$('tl').onclick=e=>{if(e.target.id=='tl'&&vid.duration)vid.currentTime=e.offsetX/$('tl').clientWidth*vid.duration};
-const regroup=()=>{let n=+$('wps').value||5;
+const regroup=()=>{let n=+$('wps').value||3;
  if(!words.length&&cues.length)cues.forEach(c=>{let w=c[2].split(/\s+/).filter(Boolean),p=(c[1]-c[0])/Math.max(1,w.length);
   w.forEach((x,i)=>words.push([c[0]+i*p,c[0]+(i+1)*p,x]))});
  if(!words.length)return;cues=[];
@@ -111,9 +111,9 @@ const audioOnly=async()=>{if(audioBlob)return audioBlob;
   if(b.size<=1000)throw Error('no audio track mila');return audioBlob=b}
  catch(e){if(/no audio/.test(e.message))throw e;return captureAudio()}};
 const geminiDirect=async(key,body)=>{ // GitHub Pages pe Netlify function nahi hota — user key se direct
- const prompt=`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
+ const prompt=body.prompt||`Return ONLY JSON: {"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}
 Analyze this transcript (Hinglish as spoken), do NOT re-transcribe: ${body.text}`;
- const parts=[{text:prompt}];
+ const parts=[{text:prompt},...(body.parts||[])];
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
   {method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
@@ -148,7 +148,7 @@ const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script')
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('CDN load fail: '+src));document.head.append(s)});
 let ffm,fflog='';
 $('final').onclick=async()=>{if(!file)return say('Upload video first');
-if(!cues.length)return say('No captions yet — pehle Groq transcribe karo');
+if(!cues.length)return say('No captions yet — pehle transcribe karo');
 $('final').disabled=true;
 try{if(!ffm){say('FFmpeg loading (~31MB first time)…');
  await loadJS('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
@@ -177,7 +177,7 @@ $('final').disabled=false};
 const store={get(){try{return localStorage.getItem('cap_gemini_key')}catch{return null}},
  set(v){try{localStorage.setItem('cap_gemini_key',v);return true}catch{return false}},
  del(){try{localStorage.removeItem('cap_gemini_key')}catch{}}};
-const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — Gemini analyze ke liye key add karo (optional).';
+const keyState=()=>$('keystate').textContent=store.get()?'✅ Key saved in this browser.':'No key saved — Gemini transcribe/enhance ke liye key add karo.';
 $('gear').onclick=()=>{$('settings').hidden=!$('settings').hidden;keyState()};
 $('savekey').onclick=()=>{const k=$('apikey').value.trim();
  if(!k)return $('keystate').textContent='Paste a key first.';
@@ -212,10 +212,48 @@ const groqUpload=(fd,key)=>new Promise((res,rej)=>{let x=new XMLHttpRequest();
  x.onerror=()=>{clearInterval(gpTimer);rej(Error('network fail — internet check karo'))};
  x.send(fd);let p=60;gpTimer=setInterval(()=>{p=Math.min(90,p+1);
   gprog(p,'Groq transcribing…','Natural language me likh raha hai, translate nahi')},700)});
-$('groq').onclick=async()=>{if(!file)return say('Upload video first');
+const engineName=()=>$('engine').value=='groq'?'Groq':'Gemini';
+$('engine').onchange=()=>$('transcribe').textContent='✦ '+engineName()+' transcribe — natural language, word timestamps';
+const fakeProg=(from,to,label,step)=>{let p=from;clearInterval(gpTimer);
+ gpTimer=setInterval(()=>{p=Math.min(to,p+1);gprog(p,label,step)},700)};
+const geminiFlow=async()=>{const key=store.get();
+ if(!key){$('settings').hidden=false;keyState();$('apikey').focus();return say('Add your Gemini API key in Settings first')}
+ $('transcribe').disabled=true;gpT0=Date.now();
+ try{gprog(5,'Gemini shuru…','Audio extract kar raha hai (no realtime play)');
+  let a;try{a=await audioOnly()}catch{a=file}
+  if(a.size>18e6)throw Error('audio bahut bada hai Gemini inline limit ke liye — chhoti clip ya Groq use karo');
+  gprog(20,'Gemini uploading…','Audio Gemini ko bhej raha hai');say('Gemini transcribing…');
+  fakeProg(20,90,'Gemini transcribing…','Natural language me likh raha hai, translate nahi');
+  let lang=$('glang').value,langTxt=lang=='en'?'English me, jaise bola gaya hai':lang=='hi'?'Hindi/Hinglish natural language me, jaise bola gaya hai, English me translate mat karo, English words English me rakho':'original natural language me, translate mat karo';
+  let j=await geminiDirect(key,{parts:[{inlineData:{mimeType:a.type||'audio/wav',data:await b64(a)}}],
+   prompt:`Transcribe this audio ${langTxt}. Return ONLY JSON: {"cues":[[startSeconds,endSeconds,"text"],...],"analysis":{"hook":"score+tip","fillers":"filler words found","silences":"cut suggestions","tip":"one improvement"}}. Short cues, accurate start/end seconds, exact spoken words.`});
+  clearInterval(gpTimer);gprog(92,'Gemini done','Captions bana raha hai');
+  cues=(j.cues||[]).map(c=>[+c[0]||0,+c[1]||(+c[0]||0)+2,String(c[2]||'').trim()]).filter(c=>c[2]&&c[1]>c[0]);
+  if(!cues.length)throw Error('Gemini returned no captions');
+  words=[];regroup();
+  if(j.analysis)$('analysis').textContent=Object.entries(j.analysis).map(([k,v])=>k+': '+v).join('\n');
+  gprog(100,'✓ Done','Gemini transcription complete','done');
+  say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''))}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail',e.message,'err');say('Gemini transcribe: '+e.message)}
+ $('transcribe').disabled=false};
+$('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo');
+ const key=store.get();
+ if(!key){$('settings').hidden=false;keyState();$('apikey').focus();return say('Add your Gemini API key in Settings first')}
+ $('enhance').disabled=true;gpT0=Date.now();
+ try{gprog(10,'Gemini enhance…','Spelling, punctuation, clean kar raha hai');say('Gemini enhancing transcription…');
+  fakeProg(10,90,'Gemini enhance…','Natural language same, timings preserve');
+  let j=await geminiDirect(key,{prompt:`Enhance these caption lines: fix spelling and punctuation, clean filler spacing, keep the SAME natural language (Hinglish stays Hinglish, do NOT translate), keep meaning and roughly same words. Return ONLY JSON {"lines":["..."]} with EXACTLY ${cues.length} lines in same order. Lines:\n`+cues.map((c,i)=>i+': '+c[2]).join('\n')});
+  clearInterval(gpTimer);
+  if(!Array.isArray(j.lines)||j.lines.length!=cues.length)throw Error('Gemini enhance lines mismatch — dobara try karo');
+  cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);words=[];render();
+  gprog(100,'✓ Enhanced','Transcription enhanced by Gemini, timings same','done');
+  say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same')}
+ catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail',e.message,'err');say('Gemini enhance fail: '+e.message)}
+ $('enhance').disabled=!cues.length};
+const groqFlow=async()=>{if(!file)return say('Upload video first');
  const key=gstore.get();
  if(!key){$('settings').hidden=false;groqState();$('groqkey').focus();return say('Add your Groq API key in Settings first')}
- $('groq').disabled=true;gpT0=Date.now();
+ $('transcribe').disabled=true;gpT0=Date.now();
  try{gprog(5,'Groq shuru…','Audio extract kar raha hai (no realtime play)');
   let a;try{a=await audioOnly()}catch{a=file}
   gprog(20,'Groq ready','Audio ready — upload shuru');
@@ -251,4 +289,5 @@ $('groq').onclick=async()=>{if(!file)return say('Upload video first');
    say('Groq done: '+cues.length+' lines. Analyze skip: '+e.message)}}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail',e.message,'err');
   say('Groq Whisper: '+e.message)}
- $('groq').disabled=false};
+ $('transcribe').disabled=false};
+$('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
