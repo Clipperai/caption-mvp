@@ -1,142 +1,109 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Caption MVP — Auto Captions</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0a0a12;color:#f4f4f8}
-header{padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:20px;margin:0}h1 span{color:#a78bfa}
-main{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:18px;padding:0 20px 24px;max-width:1200px;margin:auto}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui;background:#0a0a12;color:#f4f4f8}
+main{display:grid;grid-template-columns:minmax(280px,420px)1fr;gap:16px;max-width:1150px;margin:auto;padding:16px}
 @media(max-width:800px){main{grid-template-columns:1fr}}
-.stage{position:relative;aspect-ratio:9/16;max-height:78vh;margin:auto;width:100%;background:linear-gradient(160deg,#1e1b4b,#111827);border-radius:20px;overflow:hidden;border:1px solid #2a2a3d}
+#stage{position:relative;aspect-ratio:9/16;max-height:78vh;background:#1e1b4b;border-radius:18px;overflow:hidden}
 video{width:100%;height:100%;object-fit:cover}
-.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;cursor:pointer;color:#c7c7d9}
-.cap{position:absolute;left:6%;right:6%;bottom:14%;text-align:center;font-weight:800;line-height:1.25;pointer-events:none;text-shadow:0 2px 10px #000}
-.cap .on{color:#facc15}
-.s-bold{font-size:30px;text-transform:uppercase}.s-karaoke{font-size:28px}.s-minimal{font-size:20px;font-weight:600}
-.s-boxed{font-size:26px}.s-boxed span{background:#000c;padding:2px 8px;border-radius:8px}
-.s-neon{font-size:28px;color:#22d3ee;text-shadow:0 0 14px #22d3ee,0 2px 8px #000}
-.panel{background:#12121e;border:1px solid #26263a;border-radius:16px;padding:16px;margin-bottom:14px}
-button{background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
-button.alt{background:#26263a}button:disabled{opacity:.45;cursor:not-allowed}
-textarea,select,input[type=text]{width:100%;background:#0d0d17;color:#fff;border:1px solid #33334d;border-radius:10px;padding:10px;margin:6px 0}
-label{font-size:13px;color:#b9b9cc}.cue{display:grid;grid-template-columns:64px 64px 1fr 32px;gap:6px;align-items:center;margin:6px 0}
-.cue input{padding:7px}.cue.active input{border-color:#a78bfa}
-#status{font-size:13px;color:#facc15;min-height:18px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input[type=color]{width:44px;height:34px;border:0;background:none}input[type=range]{flex:1}
-</style></head><body>
-<header><h1>Caption <span>MVP</span></h1><small>Auto captions only</small></header>
-<main>
-<section><div class="stage" id="stage">
-<video id="vid" controls playsinline></video>
-<div class="drop" id="drop"><div><b>Drop video here</b><br>or tap to upload (9:16 best)</div></div>
-<div class="cap s-bold" id="cap"></div></div>
-<p id="status"></p></section>
+#drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;cursor:pointer;padding:20px}
+#cap{position:absolute;left:6%;right:6%;bottom:14%;text-align:center;font-weight:800;line-height:1.25;text-shadow:0 2px 10px #000;pointer-events:none}
+.bold{font-size:30px;text-transform:uppercase}.karaoke{font-size:28px}.minimal{font-size:20px;font-weight:600}
+.boxed{font-size:26px}.boxed span{background:#000c;padding:2px 8px;border-radius:8px}
+.neon{font-size:28px;color:#22d3ee;text-shadow:0 0 14px #22d3ee}
+section div{background:#12121e;border:1px solid #26263a;border-radius:14px;padding:14px;margin-bottom:12px}
+button{background:#7c3aed;color:#fff;border:0;border-radius:9px;padding:9px 13px;font-weight:700;cursor:pointer;margin:3px}
+.alt{background:#26263a}button:disabled{opacity:.45}
+textarea,select,input{width:100%;background:#0d0d17;color:#fff;border:1px solid #33334d;border-radius:9px;padding:9px;margin:5px 0}
+select{width:auto}.cue{display:grid;grid-template-columns:60px 60px 1fr 32px;gap:5px}.cue.on input{border-color:#a78bfa}
+#status{color:#facc15;font-size:13px;min-height:18px}label{font-size:13px;color:#b9b9cc}
+input[type=color]{width:44px;padding:2px}input[type=range]{width:auto}
+</style>
+<main><section><div id=stage><video id=vid controls playsinline></video>
+<div id=drop><b>Drop video / tap to upload<br>9:16 best</b></div><div id=cap class=bold></div></div><p id=status></p></section>
 <section>
-<div class="panel"><h3>1. Auto captions</h3>
-<div class="row"><select id="lang" style="width:auto"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select>
-<button id="auto" disabled>Start auto captions</button><button id="stop" class="alt" disabled>Stop</button></div>
-<label>Or paste transcript</label><textarea id="tx" rows="4" placeholder="Paste your script…"></textarea>
-<button id="make" class="alt">Make captions from transcript</button>
-<label>Or import SRT / VTT / TXT <input type="file" id="imp" accept=".srt,.vtt,.txt"></label></div>
-<div class="panel"><h3>2. Style</h3><div class="row" id="styles"></div>
-<div class="row"><label>Size</label><input type="range" id="size" min="16" max="44" value="30">
-<label>Position</label><input type="range" id="pos" min="4" max="70" value="14">
-<label>Text</label><input type="color" id="col" value="#ffffff"><label>Highlight</label><input type="color" id="hl" value="#facc15"></div></div>
-<div class="panel"><h3>3. Captions <span id="count"></span></h3><div id="cues"></div>
-<button id="add" class="alt">+ Add line</button></div>
-<div class="panel"><h3>4. Export</h3>
-<button id="srt">Download SRT</button><button id="vtt" class="alt">Download VTT</button>
-<button id="burn" disabled>Export captioned video (WebM)</button><span id="prog"></span></div>
+<div><h3>1 Auto captions</h3><select id=lang><option value=en-IN>English IN<option value=hi-IN>Hindi<option value=en-US>English US</select>
+<button id=auto disabled>Start</button><button id=stop class=alt disabled>Stop</button>
+<textarea id=tx rows=3 placeholder="Or paste transcript"></textarea><button id=make class=alt>Make from transcript</button>
+<label>Import SRT/VTT/TXT <input type=file id=imp accept=.srt,.vtt,.txt></label></div>
+<div><h3>2 Style</h3><span id=styles></span><br>
+<label>Size <input type=range id=size min=16 max=44 value=30></label>
+<label>Pos <input type=range id=pos min=4 max=70 value=14></label>
+<label>Text <input type=color id=col value=#ffffff></label>
+<label>Highlight <input type=color id=hl value=#facc15></label></div>
+<div><h3>3 Captions <span id=count></span></h3><div id=cues></div><button id=add class=alt>+ Line</button></div>
+<div><h3>4 Export</h3><button id=srt>SRT</button><button id=vtt class=alt>VTT</button>
+<button id=burn disabled>Captioned video WebM</button> <span id=prog></span></div>
 </section></main>
 <script>
-const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');
-let cues=[],style='bold',rec=null,recOn=false,fileURL=null;
-const styles=[['bold','Bold Pop'],['karaoke','Karaoke'],['minimal','Minimal'],['boxed','Boxed'],['neon','Neon']];
-styles.forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.className='alt';
-b.onclick=()=>{style=k;cap.className='cap s-'+k;applyStyle()};$('styles').append(b)});
-function status(m){$('status').textContent=m}
-function applyStyle(){cap.style.fontSize=$('size').value+'px';cap.style.bottom=$('pos').value+'%';cap.style.color=$('col').value}
-['size','pos','col','hl'].forEach(id=>$(id).oninput=applyStyle);applyStyle();
-function loadFile(f){if(!f)return;fileURL=URL.createObjectURL(f);vid.src=fileURL;$('drop').style.display='none';
-$('auto').disabled=false;$('burn').disabled=false;status('Video loaded: '+f.name)}
-$('drop').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='video/*';
-i.onchange=()=>loadFile(i.files[0]);i.click()};
-['dragover','drop'].forEach(e=>$('stage').addEventListener(e,ev=>{ev.preventDefault();
-if(e==='drop')loadFile(ev.dataTransfer.files[0])}));
-const fmt=t=>{t=Math.max(0,t);const h=String(Math.floor(t/3600)).padStart(2,'0'),
-m=String(Math.floor(t%3600/60)).padStart(2,'0'),s=(t%60).toFixed(3).padStart(6,'0');return `${h}:${m}:${s.replace('.',',')}`};
-function renderCues(){$('count').textContent=cues.length?`(${cues.length})`:'';
-$('cues').innerHTML='';cues.forEach((c,i)=>{const d=document.createElement('div');d.className='cue';d.id='cue'+i;
-d.innerHTML=`<input type="text" value="${c.start.toFixed(1)}"><input type="text" value="${c.end.toFixed(1)}">
-<input type="text"><button class="alt">×</button>`;const ins=d.querySelectorAll('input');ins[2].value=c.text;
-ins[0].onchange=()=>c.start=parseFloat(ins[0].value)||0;ins[1].onchange=()=>c.end=parseFloat(ins[1].value)||0;
-ins[2].oninput=()=>c.text=ins[2].value;d.querySelector('button').onclick=()=>{cues.splice(i,1);renderCues()};
-d.onclick=()=>vid.currentTime=c.start;$('cues').append(d)})}
-$('add').onclick=()=>{const t=vid.currentTime||0;cues.push({start:t,end:t+2,text:'New caption'});
-cues.sort((a,b)=>a.start-b.start);renderCues()};
-vid.ontimeupdate=()=>{const t=vid.currentTime,i=cues.findIndex(c=>t>=c.start&&t<c.end);
-document.querySelectorAll('.cue').forEach((e,j)=>e.classList.toggle('active',j===i));
-if(i<0){cap.innerHTML='';return}const c=cues[i],words=c.text.split(/\s+/),
-k=Math.min(words.length-1,Math.floor((t-c.start)/Math.max(.1,c.end-c.start)*words.length));
-cap.innerHTML=words.map((w,j)=>`<span class="${j===k?'on':''}" ${j===k?`style="color:${$('hl').value}"`:''}>${w.replace(/</g,'&lt;')}</span>`).join(' ')};
-$('make').onclick=()=>{const words=$('tx').value.trim().split(/\s+/).filter(Boolean);if(!words.length)return status('Paste a transcript first.');
-const dur=vid.duration&&isFinite(vid.duration)?vid.duration:Math.max(6,words.length/2.4),per=dur/words.length;cues=[];
-for(let i=0;i<words.length;i+=5){const chunk=words.slice(i,i+5);
-cues.push({start:i*per,end:Math.min(dur,(i+chunk.length)*per),text:chunk.join(' ')})}
-renderCues();status(cues.length+' caption lines made.')};
-function parseTime(s){const p=s.trim().replace(',','.').split(':').map(Number);
-return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1]}
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();
-if(/-->/.test(txt)){cues=[];txt.split(/\n\s*\n/).forEach(b=>{const m=b.match(/([\d:,.]+)\s*-->\s*([\d:,.]+)/);
-if(m)cues.push({start:parseTime(m[1]),end:parseTime(m[2]),
-text:b.split('\n').filter(l=>!/-->/.test(l)&&!/^\d+$/.test(l.trim())&&l.trim()!=='WEBVTT').join(' ').trim()})});
-renderCues();status(cues.length+' lines imported.')}else{$('tx').value=txt;$('make').click()}};
-$('auto').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR)return status('Speech recognition is not available in this browser/app. Open in Chrome, or paste transcript / import SRT.');
-rec=new SR();rec.lang=$('lang').value;rec.continuous=true;rec.interimResults=true;recOn=true;
-$('stop').disabled=false;let startAt=null,last='';
-rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
-if(startAt===null)startAt=vid.currentTime;
-if(r.isFinal){const text=r[0].transcript.trim();
-if(text&&text!==last){last=text;cues.push({start:startAt,end:Math.max(startAt+.8,vid.currentTime),text});
-cues.sort((a,b)=>a.start-b.start);renderCues()}startAt=null}
-else cap.textContent=r[0].transcript}};
-rec.onerror=e=>{status('Recognition error: '+e.error+(e.error==='not-allowed'?' — allow microphone permission.':'')+
-' Paste transcript also works.')};
-rec.onend=()=>{if(recOn)setTimeout(()=>{try{rec.start()}catch(_){}},400)};
+const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],rec,on;
+const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
+b.textContent=k;b.className='alt';b.onclick=()=>{cap.className=k;style()};$('styles').append(b)});
+const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
+['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
+const load=f=>{if(f){vid.src=URL.createObjectURL(f);$('drop').remove();
+$('auto').disabled=$('burn').disabled=false;say('Loaded '+f.name)}};
+$('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
+i.onchange=()=>load(i.files[0]);i.click()};
+stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
+function render(){$('count').textContent=cues.length||'';$('cues').innerHTML='';
+cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
+d.innerHTML='<input><input><input><button class=alt>×</button>';
+let[a,b,t,x]=d.children;a.value=c[0].toFixed(1);b.value=c[1].toFixed(1);t.value=c[2];
+a.onchange=()=>c[0]=+a.value||0;b.onchange=()=>c[1]=+b.value||0;t.oninput=()=>c[2]=t.value;
+x.onclick=()=>{cues.splice(i,1);render()};d.onclick=e=>{if(e.target!=x)vid.currentTime=c[0]};
+$('cues').append(d)})}
+$('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
+vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
+[...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
+if(i<0)return cap.innerHTML='';let c=cues[i],w=c[2].split(/\s+/),
+k=Math.min(w.length-1,(t-c[0])/(c[1]-c[0]||1)*w.length|0);
+cap.innerHTML=w.map((s,j)=>`<span${j==k?` style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
+$('make').onclick=()=>{let w=$('tx').value.trim().split(/\s+/).filter(Boolean);
+if(!w.length)return say('Paste transcript first');
+let d=isFinite(vid.duration)?vid.duration:Math.max(6,w.length/2.4),p=d/w.length;cues=[];
+for(let i=0;i<w.length;i+=5)cues.push([i*p,Math.min(d,(i+5)*p),w.slice(i,i+5).join(' ')]);
+render();say(cues.length+' lines')};
+const pt=s=>s.trim().replace(',','.').split(':').reduce((a,v)=>a*60+ +v,0);
+$('imp').onchange=async e=>{let f=e.target.files[0];if(!f)return;let x=await f.text();
+if(!x.includes('-->')){$('tx').value=x;return $('make').click()}
+cues=x.split(/\n\s*\n/).flatMap(b=>{let m=b.match(/([\d:,.]+)\s*-->\s*([\d:,.]+)/);
+return m?[[pt(m[1]),pt(m[2]),b.split('\n').filter(l=>!l.includes('-->')&&!/^\d+$|^WEBVTT/.test(l.trim())).join(' ')]]:[]});
+render();say(cues.length+' imported')};
+$('auto').onclick=()=>{let SR=window.webkitSpeechRecognition||window.SpeechRecognition;
+if(!SR)return say('No speech recognition here. Use Chrome / paste / SRT.');
+rec=new SR;Object.assign(rec,{lang:$('lang').value,continuous:true,interimResults:true});
+on=1;$('stop').disabled=false;let st,last='';
+rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){let r=e.results[i];st??=vid.currentTime;
+if(!r.isFinal){cap.textContent=r[0].transcript;continue}
+let s=r[0].transcript.trim();if(s&&s!=last){last=s;cues.push([st,Math.max(st+.8,vid.currentTime),s]);
+cues.sort((a,b)=>a[0]-b[0]);render()}st=null}};
+rec.onerror=e=>say('Error: '+e.error+'. Paste also works.');
+rec.onend=()=>on&&setTimeout(()=>{try{rec.start()}catch{}},400);
 vid.currentTime=0;vid.play();
-try{const stream=vid.captureStream?vid.captureStream():null;
-const track=stream&&stream.getAudioTracks()[0];
-if(track){rec.start(track);status('Listening to the video audio…')}else throw 0}
-catch(_){try{rec.start();status('Listening via microphone — keep volume up, or use headphones-free playback.')}
-catch(e){status('Could not start recognition. Paste transcript instead.')}}};
-$('stop').onclick=()=>{recOn=false;$('stop').disabled=true;try{rec&&rec.stop()}catch(_){}
-status(cues.length+' caption lines generated.')};
-function download(name,text,type){const a=document.createElement('a');
-a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-$('srt').onclick=()=>download('captions.srt',
-cues.map((c,i)=>`${i+1}\n${fmt(c.start)} --> ${fmt(c.end)}\n${c.text}\n`).join('\n'),'text/plain');
-$('vtt').onclick=()=>download('captions.vtt','WEBVTT\n\n'+
-cues.map(c=>`${fmt(c.start).replace(',','.')} --> ${fmt(c.end).replace(',','.')}\n${c.text}\n`).join('\n'),'text/vtt');
-$('burn').onclick=async()=>{if(!vid.videoWidth)return status('Upload a video first.');
-const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const ctx=cv.getContext('2d');
-const stream=cv.captureStream(30);
-try{const vs=vid.captureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(_){}
-const mr=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});
-const chunks=[];mr.ondataavailable=e=>chunks.push(e.data);
-mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-a.download='captioned.webm';a.click();$('prog').textContent='Done.'};
+try{rec.start(vid.captureStream().getAudioTracks()[0]||(()=>{throw 0})());say('Listening to video audio…')}
+catch{try{rec.start();say('Listening via mic…')}catch{say('Could not start. Paste transcript.')}}};
+$('stop').onclick=()=>{on=0;$('stop').disabled=true;rec?.stop();say(cues.length+' lines')};
+const dl=(n,x)=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));
+a.download=n;a.click()};
+$('srt').onclick=()=>dl('captions.srt',cues.map((c,i)=>`${i+1}\n${fmt(c[0])} --> ${fmt(c[1])}\n${c[2]}\n`).join('\n'));
+$('vtt').onclick=()=>dl('captions.vtt','WEBVTT\n\n'+cues.map(c=>`${fmt(c[0]).replace(',','.')} --> ${fmt(c[1]).replace(',','.')}\n${c[2]}\n`).join('\n'));
+$('burn').onclick=async()=>{let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
+let x=cv.getContext('2d'),s=cv.captureStream(30);
+try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
+let mr=new MediaRecorder(s),ch=[];mr.ondataavailable=e=>ch.push(e.data);
+mr.onstop=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));
+a.download='captioned.webm';a.click();$('prog').textContent='Done'};
 vid.currentTime=0;await vid.play();mr.start(250);
-(function draw(){if(vid.ended||vid.paused&&vid.currentTime>=vid.duration-0.1){mr.stop();return}
-ctx.fillStyle='#000';ctx.fillRect(0,0,720,1280);
-const s=Math.max(720/vid.videoWidth,1280/vid.videoHeight),w=vid.videoWidth*s,h=vid.videoHeight*s;
-ctx.drawImage(vid,(720-w)/2,(1280-h)/2,w,h);
-const c=cues.find(c=>vid.currentTime>=c.start&&vid.currentTime<c.end);
-if(c){ctx.font=`800 ${$('size').value*1.6}px Inter,system-ui`;ctx.textAlign='center';
-ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.fillStyle=$('col').value;
-const words=c.text.split(/\s+/);let line='',y=1280*(1-$('pos').value/100);
-words.forEach(word=>{if(ctx.measureText(line+' '+word).width>620){ctx.fillText(line,360,y);y+=58;line=word}
-else line=line?line+' '+word:word});ctx.fillText(line,360,y)}
-$('prog').textContent='Exporting '+Math.round(vid.currentTime/vid.duration*100)+'%';
-requestAnimationFrame(draw)})()};
-</script></body></html>
+(function draw(){if(vid.ended)return mr.stop();
+let k=Math.max(720/vid.videoWidth,1280/vid.videoHeight),w=vid.videoWidth*k,h=vid.videoHeight*k;
+x.fillStyle='#000';x.fillRect(0,0,720,1280);x.drawImage(vid,(720-w)/2,(1280-h)/2,w,h);
+let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
+if(c){x.font=`800 ${$('size').value*1.6}px system-ui`;x.textAlign='center';
+x.shadowColor='#000';x.shadowBlur=12;x.fillStyle=$('col').value;
+let line='',y=1280*(1-$('pos').value/100);
+c[2].split(/\s+/).forEach(w=>{x.measureText(line+' '+w).width>620?(x.fillText(line,360,y),y+=58,line=w):line=line?line+' '+w:w});
+x.fillText(line,360,y)}
+$('prog').textContent=(vid.currentTime/vid.duration*100|0)+'%';requestAnimationFrame(draw)})()};
+</script>
