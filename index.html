@@ -1,18 +1,22 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Caption MVP — Auto Captions</title>
 <link rel=stylesheet href=styles.css>
-<main><section><div id=stage><video id=vid controls playsinline></video>
-<div id=drop><b>Drop video / tap to upload<br>9:16 best</b></div><div id=cap class=bold></div></div><p id=status></p></section>
+<header><b>✦ Caption<span>MVP</span></b><small>Drop video → Gemini captions → export</small></header>
+<main><section class=left><div id=stage><video id=vid controls playsinline></video>
+<div id=drop><div><i>⬆</i><b>Drop your video</b><small>or tap to upload · MP4 / MOV / WebM · 9:16 best</small></div></div><div id=cap class=bold></div></div>
+<div id=tl title="Timeline"><div id=play></div></div><p id=status>Upload a video to start</p></section>
 <section>
-<div><h3>1 Gemini captions</h3>
-<textarea id=tx rows=3 placeholder="Or paste transcript"></textarea><button id=make class=alt>Make from transcript</button><br><button id=mp3 class=alt disabled>MP4 to MP3 converter — download audio</button><br><button id=gem>✦ Gemini transcribe + analyze</button><pre id=analysis></pre>
-<label>Import SRT/VTT/TXT <input type=file id=imp accept=.srt,.vtt,.txt></label></div>
-<div><h3>2 Style</h3><span id=styles></span><br>
-<label>Size <input type=range id=size min=16 max=44 value=30></label>
-<label>Pos <input type=range id=pos min=4 max=70 value=14></label>
+<div class=card><h3><em>1</em> Gemini captions</h3>
+<button id=gem class=big>✦ Gemini transcribe + analyze</button>
+<button id=mp3 class=alt disabled>MP4 to MP3 converter — download audio</button>
+<textarea id=tx rows=3 placeholder="Or paste transcript"></textarea><button id=make class=alt>Make from transcript</button>
+<label class=imp>Import SRT / VTT / TXT <input type=file id=imp accept=.srt,.vtt,.txt hidden></label><pre id=analysis></pre></div>
+<div class=card><h3><em>2</em> Caption style</h3><div id=styles></div>
+<div class=row><label>Size <input type=range id=size min=16 max=44 value=30></label>
+<label>Position <input type=range id=pos min=4 max=70 value=14></label>
 <label>Text <input type=color id=col value=#ffffff></label>
-<label>Highlight <input type=color id=hl value=#facc15></label></div>
-<div><h3>3 Captions <span id=count></span></h3><div id=cues></div><button id=add class=alt>+ Line</button></div>
-<div><h3>4 Export</h3><button id=srt>SRT</button><button id=vtt class=alt>VTT</button>
-<button id=burn disabled>Captioned video WebM</button> <span id=prog></span></div>
+<label>Highlight <input type=color id=hl value=#facc15></label></div></div>
+<div class=card><h3><em>3</em> Timeline captions <span id=count></span></h3><div id=cues><p class=empty>No captions yet — Gemini karega, ya transcript paste karo.</p></div><button id=add class=alt>+ Line</button></div>
+<div class=card><h3><em>4</em> Export</h3><button id=srt>SRT</button><button id=vtt class=alt>VTT</button>
+<button id=burn disabled>⬇ Captioned video WebM</button> <span id=prog></span></div>
 </section></main>
 <script src=script.js></script>

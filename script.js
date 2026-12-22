@@ -1,25 +1,33 @@
 const $=id=>document.getElementById(id),vid=$('vid'),cap=$('cap');let cues=[],file,audioBlob;
 const say=m=>$('status').textContent=m,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 ['bold','karaoke','minimal','boxed','neon'].forEach(k=>{let b=document.createElement('button');
-b.textContent=k;b.className='alt';b.onclick=()=>{cap.className=k;style()};$('styles').append(b)});
+b.className='style s-'+k+(k=='bold'?' sel':'');b.innerHTML='<b>'+(k=='karaoke'?'word <mark>by</mark> word':'Your caption')+'</b><small>'+k+'</small>';
+b.onclick=()=>{cap.className=k;document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x==b));style()};$('styles').append(b)});
 const style=()=>{cap.style.cssText=`font-size:${$('size').value}px;bottom:${$('pos').value}%;color:${$('col').value}`};
 ['size','pos','col','hl'].forEach(i=>$(i).oninput=style);style();
-const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').remove();
+const load=f=>{if(f){file=f;vid.src=URL.createObjectURL(f);$('drop').style.display='none';
 $('burn').disabled=$('mp3').disabled=false;audioBlob=null;say('Loaded '+f.name)}};
 $('drop').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='video/*';
 i.onchange=()=>load(i.files[0]);i.click()};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
 const fmt=t=>new Date(Math.max(0,t)*1e3).toISOString().slice(11,23).replace('.',',');
 function render(){$('count').textContent=cues.length||'';$('cues').innerHTML='';
-cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
+if(!cues.length)$('cues').innerHTML='<p class=empty>No captions yet.</p>';tl();cues.forEach((c,i)=>{let d=document.createElement('p');d.className='cue';
 d.innerHTML='<input><input><input><button class=alt>×</button>';
 let[a,b,t,x]=d.children;a.value=c[0].toFixed(1);b.value=c[1].toFixed(1);t.value=c[2];
 a.onchange=()=>c[0]=+a.value||0;b.onchange=()=>c[1]=+b.value||0;t.oninput=()=>c[2]=t.value;
 x.onclick=()=>{cues.splice(i,1);render()};d.onclick=e=>{if(e.target!=x)vid.currentTime=c[0]};
 $('cues').append(d)})}
+const tl=()=>{let d=isFinite(vid.duration)&&vid.duration?vid.duration:Math.max(1,...cues.map(c=>c[1]));
+document.querySelectorAll('#tl i').forEach(e=>e.remove());
+cues.forEach((c,i)=>{let e=document.createElement('i');e.style.left=c[0]/d*100+'%';e.style.width=(c[1]-c[0])/d*100+'%';
+e.title=c[2];e.onclick=()=>vid.currentTime=c[0];$('tl').append(e)})};
+vid.onloadedmetadata=tl;$('tl').onclick=e=>{if(e.target.id=='tl'&&vid.duration)vid.currentTime=e.offsetX/$('tl').clientWidth*vid.duration};
 $('add').onclick=()=>{cues.push([vid.currentTime,vid.currentTime+2,'New']);cues.sort((a,b)=>a[0]-b[0]);render()};
 vid.ontimeupdate=()=>{let t=vid.currentTime,i=cues.findIndex(c=>t>=c[0]&&t<c[1]);
 [...document.querySelectorAll('.cue')].forEach((e,j)=>e.classList.toggle('on',j==i));
+[...document.querySelectorAll('#tl i')].forEach((e,j)=>e.classList.toggle('on',j==i));
+if(vid.duration)$('play').style.left=t/vid.duration*100+'%';
 if(i<0)return cap.innerHTML='';let c=cues[i],w=c[2].split(/\s+/),
 k=Math.min(w.length-1,(t-c[0])/(c[1]-c[0]||1)*w.length|0);
 cap.innerHTML=w.map((s,j)=>`<span${j==k?` style=color:${$('hl').value}`:''}>${esc(s)}</span>`).join(' ')};
