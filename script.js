@@ -47,7 +47,7 @@ let objUrl,lastCap='';
 const load=f=>{if(!f)return;
  if(f.type&&/^(image|audio|text|application\/(pdf|zip))/.test(f.type))return say('Video file select karo — MP4 / MOV / WebM');
  file=f;audioBlob=null;decoded=null;words=[];
- $('final').disabled=$('transcribe').disabled=false;document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
+ $('final').disabled=$('transcribe').disabled=false;if($('oneclick'))$('oneclick').disabled=false;document.querySelectorAll('#bar button').forEach(b=>b.disabled=false);let cb=$('choose').querySelector('b');if(cb)cb.textContent='✅ '+f.name;
  document.body.classList.add('editing');$('player').hidden=false;$('drop').style.display='none';
  say('✅ Loaded '+f.name+' — ab transcribe dabao');
  try{if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);vid.src=objUrl;vid.load()}catch(e){say('✅ Loaded '+f.name+' — preview fail, transcribe phir bhi chalega')}
@@ -79,14 +79,33 @@ const regroup=()=>{let n=+$('wps').value||3;
   cues.push([w[0][0],w[w.length-1][1],w.map(x=>x[2]).join(' ')])}
  render();say('Words on screen: '+n+' — '+cues.length+' lines')};
 $('wps').onchange=regroup;
-// Video effects — ek hi spec preview + WebM + MP4. SFX original synth (free/commercial).
+// Video effects — editor-style placement: same effect pure video nahi, sirf beats par.
+// Hook=crash+flash+whoosh, emphasis=punch+pop, topic=slide/fade+whoosh, payoff=ding.
+// Ek hi beats() spec preview + WebM + MP4. SFX original synth (free/commercial), max ~1/2sec.
 const vfx=()=>({zoom:$('zoom').value,tr:$('trans').value,sfx:$('sfx').value});
-const sceneAt=t=>{let i=cues.findIndex(c=>t>=c[0]&&t<c[1]);if(i>=0)return[i,t-cues[i][0]];let s=Math.floor(t/3);return[1000+s,t-s*3]};
-const zoomAt=t=>{let z=vfx().zoom;if(z=='none')return 1;let l=sceneAt(t)[1];
- return z=='crash'?1+.25*Math.min(1,l/.12)-.07*Math.min(1,Math.max(0,l-.12)/.3):1+.12*Math.min(1,l/.6)};
-const transAt=t=>Math.max(0,1-sceneAt(t)[1]/.28);
+const EMPH=/\d|!|\?|\b(stop|never|always|secret|important|best|free|galti|dhyaan|dekho|suno|samjho|yaad|asli|badi|galat|sahi|trick|hack|warning|mat|nahi|kyun|kaise)\b/i;const CAPS=/\b[A-Z]{3,}\b/;
+const beats=()=>{let{zoom,tr,sfx}=vfx(),cs=[...cues].sort((a,b)=>a[0]-b[0]);if(!cs.length)return[];
+ let out=[],last=-9,topicN=0;
+ const add=(t,kind)=>{if(t-last<2)return;last=t;
+  out.push({t,kind,
+   zoom:zoom=='none'||kind=='payoff'?null:kind=='hook'?'crash':'punch',
+   tr:tr=='none'||kind=='emphasis'||kind=='payoff'?null:kind=='hook'?'flash':(tr=='slide'||tr=='fade'?tr:(topicN++%2?'fade':'slide')),
+   sfx:sfx=='none'?null:kind=='hook'||kind=='topic'?'whoosh':kind=='payoff'?'ding':sfx})};
+ add(cs[0][0],'hook');
+ for(let i=1;i<cs.length;i++){let c=cs[i],prev=cs[i-1],gap=c[0]-prev[1];
+  if(i==cs.length-1&&c[0]-cs[0][0]>=4){add(c[0],'payoff');continue}
+  if(gap>=.7||/[.?!]\s*$/.test(prev[2]))add(c[0],'topic');
+  else if(EMPH.test(c[2])||CAPS.test(c[2]))add(c[0],'emphasis');
+  else if(c[0]-last>=7)add(c[0],'emphasis')} // lamba flat hissa: ek punch, har caption par nahi
+ return out};
+const beatAt=t=>beats().filter(b=>t>=b.t&&t<b.t+1.1).at(-1);
+const zoomAt=t=>{let b=beatAt(t);if(!b||!b.zoom)return 1;let l=t-b.t;
+ return b.zoom=='crash'?1+.25*Math.min(1,l/.12)*(1-Math.min(1,Math.max(0,l-.35)/.65))
+  :1+.12*Math.min(1,l/.25)*(1-Math.min(1,Math.max(0,l-.45)/.6))};
+const transAt=t=>{let b=beatAt(t);return b&&b.tr?Math.max(0,1-(t-b.t)/.28):0};
+const transTypeAt=t=>beatAt(t)?.tr;
 let sfxCtx;
-const playSfx=(type,ctx,dest,when)=>{if(type=='none')return;let t=when||ctx.currentTime,g=ctx.createGain();
+const playSfx=(type,ctx,dest,when)=>{if(!type||type=='none')return;let t=when||ctx.currentTime,g=ctx.createGain();
  g.gain.value=.18;g.connect(dest||ctx.destination);
  const tone=(f0,f1,dur,ty='sine',vol=1)=>{let o=ctx.createOscillator(),og=ctx.createGain();o.type=ty;
   o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
@@ -103,17 +122,18 @@ const playSfx=(type,ctx,dest,when)=>{if(type=='none')return;let t=when||ctx.curr
  else if(type=='click'){tone(1800,900,.05,'square',.5);noise(.04,3000,2000)}
  else if(type=='ding'){tone(1318,1318,.5);tone(1975,1975,.35,'sine',.4)}
  else if(type=='whoosh')noise(.38,400,2400)};
-let lastScene=-1,vfxRaf;
-const vfxFrame=()=>{let t=vid.currentTime,{tr,sfx}=vfx(),si=sceneAt(t)[0],p=transAt(t);
+// Beat cross hote hi SFX (seek par purana beat dobara nahi bajta)
+const fireBeats=(from,to,ctx,dest)=>beats().forEach(b=>{if(b.sfx&&from<b.t&&to>=b.t)playSfx(b.sfx,ctx,dest)});
+let lastT=0,vfxRaf;
+const vfxFrame=()=>{let t=vid.currentTime,tr=transTypeAt(t),p=transAt(t);
  vid.style.transform=`scale(${zoomAt(t)}) translateX(${tr=='slide'?p*8:0}%)`;
  let o=$('vfxo');o.style.background=tr=='flash'?'#fff':'#000';
  o.style.opacity=(tr=='fade'||tr=='flash')?p*.85:0;
- if(!vid.paused&&si!=lastScene){if(lastScene>=0&&cues[si]&&Math.abs(t-cues[si][0])<.4){
-   try{sfxCtx??=new AudioContext();sfxCtx.resume();playSfx(sfx,sfxCtx)}catch{}}lastScene=si}
- if(!vid.paused)vfxRaf=requestAnimationFrame(vfxFrame)};
-vid.addEventListener('play',()=>{cancelAnimationFrame(vfxRaf);lastScene=sceneAt(vid.currentTime)[0];vfxFrame()});
+ if(!vid.paused){if(t>lastT&&t-lastT<.5)try{sfxCtx??=new AudioContext();sfxCtx.resume();fireBeats(lastT,t,sfxCtx)}catch{}
+  lastT=t;vfxRaf=requestAnimationFrame(vfxFrame)}};
+vid.addEventListener('play',()=>{cancelAnimationFrame(vfxRaf);lastT=vid.currentTime-.01;vfxFrame()});
 vid.addEventListener('pause',()=>{cancelAnimationFrame(vfxRaf);vid.style.transform='';$('vfxo').style.opacity=0});
-vid.addEventListener('seeked',()=>{lastScene=sceneAt(vid.currentTime)[0];if(vid.paused)vfxFrame()});
+vid.addEventListener('seeked',()=>{lastT=vid.currentTime;if(vid.paused)vfxFrame()});
 ['zoom','trans','sfx'].forEach(id=>{try{let v=localStorage.getItem('cap_'+id);if(v)$(id).value=v}catch{}
  $(id).onchange=()=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}if(vid.paused)vfxFrame()}});
 $('sfxtest').onclick=()=>{try{sfxCtx??=new AudioContext();sfxCtx.resume();
@@ -176,7 +196,7 @@ const burnWebM=()=>new Promise(async(res,rej)=>{try{
 let cv=document.createElement('canvas');cv.width=720;cv.height=1280;
 let x=cv.getContext('2d'),s=cv.captureStream(30);
 try{vid.captureStream().getAudioTracks().forEach(t=>s.addTrack(t))}catch{}
-let sfxDest,sfxAC,lastSfxScene=-1;
+let sfxDest,sfxAC,lastSfxT=-.01;
 if(vfx().sfx!='none'){try{sfxAC=new AudioContext();sfxDest=sfxAC.createMediaStreamDestination();
  sfxDest.stream.getAudioTracks().forEach(t=>s.addTrack(t))}catch{}}
 let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
@@ -196,12 +216,11 @@ await new Promise(r=>{vid.onseeked=r;setTimeout(r,800)});
 await vid.play();mr.start(250);
 (function draw(){if(vid.ended||vid.paused&&vid.currentTime>=(vid.duration||0)-.1){if(mr.state!='inactive')mr.stop();return}
 let k=Math.max(720/(vid.videoWidth||720),1280/(vid.videoHeight||1280)),w=(vid.videoWidth||720)*k,h=(vid.videoHeight||1280)*k;
-let sc=zoomAt(vid.currentTime),tp=transAt(vid.currentTime),tr=vfx().tr;
+let sc=zoomAt(vid.currentTime),tp=transAt(vid.currentTime),tr=transTypeAt(vid.currentTime);
 x.fillStyle='#000';x.fillRect(0,0,720,1280);x.save();
 x.translate(360+(tr=='slide'?tp*58:0),640);x.scale(sc,sc);x.drawImage(vid,-w/2,-h/2,w,h);x.restore();
 if(tr=='fade'||tr=='flash'){x.fillStyle=tr=='flash'?`rgba(255,255,255,${tp*.85})`:`rgba(0,0,0,${tp*.85})`;x.fillRect(0,0,720,1280)}
-let si2=sceneAt(vid.currentTime)[0];
-if(sfxDest&&si2!=lastSfxScene){if(lastSfxScene>=0)playSfx(vfx().sfx,sfxAC,sfxDest);lastSfxScene=si2}
+if(sfxDest&&vid.currentTime>lastSfxT)fireBeats(lastSfxT,vid.currentTime,sfxAC,sfxDest);lastSfxT=vid.currentTime;
 let c=cues.find(c=>vid.currentTime>=c[0]&&vid.currentTime<c[1]);
 if(c)drawCap(x,c,vid.currentTime)
 let wp=vid.duration?Math.min(95,10+vid.currentTime/vid.duration*85|0):10;
@@ -299,26 +318,27 @@ w.map((x,i)=>i==k?`{\\alpha&H00&\\1c${ac(s.hl)}&${s.activeScale?'\\fscx118\\fscy
 const loadJS=src=>new Promise((res,rej)=>{let s=document.createElement('script');
 s.src=src;s.onload=res;s.onerror=()=>rej(Error('Engine load fail. Dobara try karo.'));document.head.append(s)});
 
-// MP4 effects: piecewise ffmpeg expr per caption scene (T = time token)
-const ffPiece=(fn,fb)=>{let e=fb;for(let i=cues.length-1;i>=0;i--){
- let a=cues[i][0].toFixed(2),b=cues[i][1].toFixed(2);
- e=`if(between(T,${a},${b}),${fn(a)},${e})`}return e};
-const ffVf=()=>{let{zoom,tr}=vfx(),vf;
- if(zoom=='none')vf='scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30';
- else{let z=ffPiece(a=>zoom=='crash'
-   ?`1+0.25*min(1,(T-${a})/0.12)-0.07*min(1,max(0,T-${a}-0.12)/0.3)`
-   :`1+0.12*min(1,(T-${a})/0.6)`,'1').replace(/T/g,'(on/30)');
+// MP4 effects: piecewise ffmpeg expr sirf beats par (T = time token), beech me scale 1 / koi transition nahi
+const ffPiece=(list,fn,fb)=>{let e=fb;for(let i=list.length-1;i>=0;i--){
+ let a=list[i].t.toFixed(2),b=(list[i].t+1.1).toFixed(2);
+ e=`if(between(T,${a},${b}),${fn(a,list[i])},${e})`}return e};
+const ffVf=()=>{let bs=beats(),zb=bs.filter(b=>b.zoom),tb=bs.filter(b=>b.tr),vf;
+ if(!zb.length)vf='scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30';
+ else{let z=ffPiece(zb,(a,b)=>b.zoom=='crash'
+   ?`1+0.25*min(1,(T-${a})/0.12)*(1-min(1,max(0,T-${a}-0.35)/0.65))`
+   :`1+0.12*min(1,(T-${a})/0.25)*(1-min(1,max(0,T-${a}-0.45)/0.6))`,'1').replace(/T/g,'(on/30)');
   vf=`scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,setsar=1,fps=30,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=720x1280:fps=30`}
- if(tr=='fade'||tr=='flash'){let br=ffPiece(a=>`${tr=='flash'?'':'-'}0.85*max(0,1-(T-${a})/0.28)`,'0').replace(/T/g,'t');
+ let fb=tb.filter(b=>b.tr=='fade'||b.tr=='flash'),sb=tb.filter(b=>b.tr=='slide');
+ if(fb.length){let br=ffPiece(fb,(a,b)=>`${b.tr=='flash'?'':'-'}0.85*max(0,1-(T-${a})/0.28)`,'0').replace(/T/g,'t');
   vf+=`,eq=brightness='${br}':eval=frame`}
- else if(tr=='slide'){let cx=ffPiece(a=>`36+58*max(0,1-(T-${a})/0.28)`,'36').replace(/T/g,'t');
+ if(sb.length){let cx=ffPiece(sb,a=>`36+58*max(0,1-(T-${a})/0.28)`,'36').replace(/T/g,'t');
   vf+=`,pad=792:1280:36:0:black,crop=720:1280:x='${cx}':y=0`}
  return vf+',subtitles=caps.ass'};
 const makeSfxWav=async()=>{let dur=vid.duration||Math.max(...cues.map(c=>c[1])),
  off=new OfflineAudioContext(2,Math.ceil(44100*dur),44100);
  try{let buf=await decodeAudio(),src=off.createBufferSource();src.buffer=buf;
   src.connect(off.destination);src.start()}catch{}
- cues.forEach(c=>playSfx(vfx().sfx,off,off.destination,c[0]+.01));
+ beats().forEach(b=>{if(b.sfx)playSfx(b.sfx,off,off.destination,b.t+.01)});
  let r=await off.startRendering(),n=r.length,b=new ArrayBuffer(44+n*4),v=new DataView(b),
  ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
  ws(0,'RIFF');v.setUint32(4,36+n*4,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
@@ -351,7 +371,7 @@ try{if(!ffm){say('Final video engine loading… pehli baar ~31MB, thoda wait kar
  for(let f of['in'+ext,'caps.ass','sfx.wav','out.mp4'])try{await ffm.deleteFile(f)}catch{}
  await ffm.writeFile('in'+ext,await FFmpegUtil.fetchFile(file));
  await ffm.writeFile('caps.ass',new TextEncoder().encode(makeASS()));
- let hasSfx=vfx().sfx!='none';
+ let hasSfx=beats().some(b=>b.sfx);
  if(hasSfx)await ffm.writeFile('sfx.wav',await makeSfxWav());
  let code=await ffm.exec(['-y','-i','in'+ext,...(hasSfx?['-i','sfx.wav']:[]),
   '-map','0:v:0','-map',hasSfx?'1:a':'0:a?','-vf',ffVf(),
@@ -449,7 +469,7 @@ $('engine').onchange=()=>$('transcribe').textContent='✦ '+engineName()+' trans
 const fakeProg=(from,to,label,step)=>{let p=from;clearInterval(gpTimer);
  gpTimer=setInterval(()=>{p=Math.min(to,p+1);gprog(p,label,step)},700)};
 const geminiFlow=async()=>{const key=store.get();
- if(!key){$('settings').hidden=false;keyState();$('apikey').focus();return say('Add your Gemini API key in Settings first')}
+ if(!key){$('settings').hidden=false;keyState();$('apikey').focus();say('Add your Gemini API key in Settings first');return false}
  $('transcribe').disabled=true;gpT0=Date.now();
  try{gprog(5,'Gemini shuru…','Audio extract kar raha hai (no realtime play)');
   let a;try{a=await audioOnly()}catch{a=file}
@@ -465,12 +485,12 @@ const geminiFlow=async()=>{const key=store.get();
   words=[];regroup();
   renderAnalysis(j.analysis);
   gprog(100,'✓ Done','Gemini transcription complete','done');
-  say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''))}
+  say('Gemini done: '+cues.length+' lines'+(j.analysis?' + analysis':''));$('transcribe').disabled=false;return true}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Gemini fail','','err');say('❌ '+shortErr(e))}
- $('transcribe').disabled=false};
-$('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo');
+ $('transcribe').disabled=false;return false};
+const enhanceFlow=async()=>{if(!cues.length){say('Pehle transcribe karo');return false}
  const key=store.get();
- if(!key){$('settings').hidden=false;keyState();$('apikey').focus();return say('Add your Gemini API key in Settings first')}
+ if(!key){$('settings').hidden=false;keyState();$('apikey').focus();say('Add your Gemini API key in Settings first');return false}
  $('enhance').disabled=true;gpT0=Date.now();
  try{gprog(10,'Gemini enhance…','Spelling, punctuation, clean kar raha hai');say('Gemini enhancing transcription…');
   fakeProg(10,90,'Gemini enhance…','Natural language same, timings preserve');
@@ -479,12 +499,13 @@ $('enhance').onclick=async()=>{if(!cues.length)return say('Pehle transcribe karo
   if(!Array.isArray(j.lines)||j.lines.length!=cues.length)throw Error('Result gadbad. Dobara try karo.');
   cues=cues.map((c,i)=>[c[0],c[1],String(j.lines[i]).trim()||c[2]]);words=[];render();
   gprog(100,'✓ Enhanced','Transcription enhanced by Gemini, timings same','done');
-  say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same')}
+  say('✅ Transcription enhanced by Gemini — '+cues.length+' lines, timings same');$('enhance').disabled=false;return true}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Enhance fail','','err');say('❌ '+shortErr(e))}
- $('enhance').disabled=!cues.length};
-const groqFlow=async()=>{if(!file)return say('Upload video first');
+ $('enhance').disabled=!cues.length;return false};
+$('enhance').onclick=enhanceFlow;
+const groqFlow=async()=>{if(!file){say('Upload video first');return false}
  const key=gstore.get();
- if(!key){$('settings').hidden=false;groqState();$('groqkey').focus();return say('Add your Groq API key in Settings first')}
+ if(!key){$('settings').hidden=false;groqState();$('groqkey').focus();say('Add your Groq API key in Settings first');return false}
  $('transcribe').disabled=true;gpT0=Date.now();
  try{gprog(5,'Groq shuru…','Audio extract kar raha hai (no realtime play)');
   let a;try{a=await audioOnly()}catch{a=file}
@@ -518,7 +539,39 @@ const groqFlow=async()=>{if(!file)return say('Upload video first');
    gprog(100,'✓ Done','Groq transcription + Gemini analysis complete','done');
    say('Groq + Gemini done: '+cues.length+' lines + analysis')}
   catch(e){gprog(100,'✓ Groq done','Captions ready — analysis skip','done');
-   say('Groq done: '+cues.length+' lines. Analysis skip.')}}
+   say('Groq done: '+cues.length+' lines. Analysis skip.')}
+  $('transcribe').disabled=false;return true}
  catch(e){clearInterval(gpTimer);gprog(100,'✕ Groq fail','','err');say('❌ '+shortErr(e))}
- $('transcribe').disabled=false};
+ $('transcribe').disabled=false;return false};
 $('transcribe').onclick=()=>$('engine').value=='groq'?groqFlow():geminiFlow();
+
+// One Click AI Edit: transcribe -> enhance -> Editorial -> editor-beats effects -> final ready
+let ocTimer;
+const ocProg=(pct,label,cls='')=>{let p=$('ocpop');p.hidden=false;p.className='show '+cls;
+ $('ocfill').style.width=pct+'%';$('ocpct').textContent=pct+'%';$('oclabel').textContent=label;
+ clearInterval(ocTimer)};
+const ocWait=(from,to,label)=>{ocProg(from,label);let p=from;
+ ocTimer=setInterval(()=>{p=Math.min(to,p+1);$('ocfill').style.width=p+'%';$('ocpct').textContent=p+'%'},800)};
+$('oneclick').onclick=async()=>{if(!file)return say('Pehle video upload karo');
+ let btn=$('oneclick');btn.disabled=true;
+ try{ocWait(5,45,'1/5 Transcribe ho raha hai…');
+  let ok=await($('engine').value=='groq'?groqFlow():geminiFlow());
+  if(!ok||!cues.length){ocProg(100,'✕ Transcribe fail — Settings/API key check karo','err');
+   setTimeout(()=>$('ocpop').hidden=true,3500);return}
+  ocWait(50,70,'2/5 Gemini enhance ho raha hai…');
+  let enh=store.get()?await enhanceFlow():false;
+  ocProg(78,'3/5 Editorial caption lag raha hai…');
+  cap.className='editorial';lastCap='';
+  document.querySelectorAll('.style').forEach(x=>x.classList.toggle('sel',x.classList.contains('s-editorial')));
+  style();
+  ocProg(88,'4/5 Effects editor beats par lag rahe hain…');
+  $('zoom').value='auto';$('trans').value='fade';$('sfx').value='pop';
+  ['zoom','trans','sfx'].forEach(id=>{try{localStorage.setItem('cap_'+id,$(id).value)}catch{}});
+  if(vid.paused)vfxFrame();
+  ocProg(100,'5/5 ✓ Ready — Final video download dabao'+(enh?'':' (enhance skip)'),'done');
+  $('final').disabled=false;$('final').classList.add('ready');
+  let ex=$('exportCard');if(ex){ex.open=true;ex.scrollIntoView({behavior:'smooth',block:'center'})}
+  say('✅ One Click AI Edit ready — Final video download dabao');
+  setTimeout(()=>$('ocpop').hidden=true,4000)}
+ catch(e){ocProg(100,'✕ '+shortErr(e),'err');setTimeout(()=>$('ocpop').hidden=true,3500)}
+ btn.disabled=false};
